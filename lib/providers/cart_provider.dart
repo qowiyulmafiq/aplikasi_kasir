@@ -102,29 +102,49 @@ class Cart extends _$Cart {
     state = [];
   }
 
-  // Eksekusi penyimpanan ke database saat checkout
-  Future<void> checkout([OperationalSettings? settings]) async {
-    if (state.isEmpty) return;
+  // Eksekusi penyimpanan ke database saat checkout.
+  // Mengembalikan ID transaksi yang tersimpan, atau null bila keranjang kosong.
+  Future<int?> checkout(
+    OperationalSettings settings, {
+    required String metodePembayaran,
+    required int nominalBayar,
+    required int kembalian,
+    String? namaKasir,
+  }) async {
+    if (state.isEmpty) return null;
 
-    final OperationalSettings opSettings =
-        settings ?? ref.read(operationalSettingsNotifierProvider);
-    final totalTransaksi = getGrandTotal(opSettings);
+    final totalTransaksi = getGrandTotal(settings);
+    final subtotalTransaksi = subtotal;
+    final pajak = getTaxAmount(settings);
     final db = ref.read(appDatabaseProvider);
 
     // Mapping format CartItem lokal kita menjadi format Drift DetailTransaksi
     final rincian = state.map((item) {
       return DetailTransaksiCompanion(
         idBarang: Value(item.barang.id),
+        namaBarang: Value(item.barang.nama), // Snapshot nama untuk cetak ulang
         kuantitas: Value(item.kuantitas),
         hargaSatuan: Value(item.barang.harga), // Bekukan harga saat ini
         subtotal: Value(item.subtotal),
       );
     }).toList();
 
-    // Panggil fungsi transaction yang sudah kita buat di AppDatabase
-    await db.simpanTransaksi(totalTransaksi, rincian);
+    // Simpan header + detail + snapshot pembayaran dalam satu transaksi DB
+    final idTransaksi = await db.simpanTransaksi(
+      totalHarga: totalTransaksi,
+      rincianKeranjang: rincian,
+      subtotal: subtotalTransaksi,
+      pajak: pajak,
+      persentasePajak:
+          settings.enableTax && settings.taxPercentage > 0 ? settings.taxPercentage : 0,
+      metodePembayaran: metodePembayaran,
+      nominalBayar: nominalBayar,
+      kembalian: kembalian,
+      namaKasir: namaKasir,
+    );
 
     // Kosongkan keranjang setelah transaksi berhasil disimpan
     clearCart();
+    return idTransaksi;
   }
 }

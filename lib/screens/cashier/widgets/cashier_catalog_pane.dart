@@ -297,7 +297,12 @@ class _CashierProductCard extends StatelessWidget {
             Positioned(
               top: 4,
               right: 4,
-              child: _CartQtyBadge(quantity: quantityInCart),
+              // The badge is a sibling painted above the InkWell, so without
+              // IgnorePointer its text would win the hit test and swallow the
+              // tap in the card's top-right corner.
+              child: IgnorePointer(
+                child: _CartQtyBadge(quantity: quantityInCart),
+              ),
             ),
         ],
       ),

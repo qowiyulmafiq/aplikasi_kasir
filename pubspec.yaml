@@ -35,6 +35,9 @@ dependencies:
   shared_preferences: ^2.5.5
   http: ^1.2.0
 
+  # Thermal Receipt Printer (Bluetooth Classic ESC/POS)
+  print_bluetooth_thermal: ^1.2.5
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

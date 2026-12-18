@@ -27,12 +27,24 @@ class Transaksi extends Table {
   DateTimeColumn get tanggalTransaksi =>
       dateTime().withDefault(currentDateAndTime)();
   BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
+
+  // Snapshot data struk. Nullable agar transaksi lama (sebelum schema v5) tetap bisa dibaca.
+  IntColumn get subtotal => integer().nullable()();
+  IntColumn get pajak => integer().nullable()();
+  RealColumn get persentasePajak => real().nullable()();
+  TextColumn get metodePembayaran => text().nullable()();
+  IntColumn get nominalBayar => integer().nullable()();
+  IntColumn get kembalian => integer().nullable()();
+  TextColumn get namaKasir => text().nullable()();
 }
 
 class DetailTransaksi extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get idTransaksi => integer().references(Transaksi, #id)();
-  IntColumn get idBarang => integer().references(Barang, #id)();
+
+  // Sengaja tanpa FK ke Barang: riwayat & cetak ulang struk tetap utuh walau barang dihapus.
+  IntColumn get idBarang => integer()();
+  TextColumn get namaBarang => text().nullable()();
   IntColumn get kuantitas => integer()();
   IntColumn get hargaSatuan => integer()();
   IntColumn get subtotal => integer()();
@@ -51,10 +63,10 @@ class DeletedBarang extends Table {
 
 @DriftDatabase(tables: [Barang, Transaksi, DetailTransaksi, Kategori, DeletedBarang])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openConnection());
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration {
@@ -70,6 +82,23 @@ class AppDatabase extends _$AppDatabase {
         }
         if (from < 4) {
           await m.createTable(deletedBarang);
+        }
+        if (from < 5) {
+          await m.addColumn(transaksi, transaksi.subtotal);
+          await m.addColumn(transaksi, transaksi.pajak);
+          await m.addColumn(transaksi, transaksi.persentasePajak);
+          await m.addColumn(transaksi, transaksi.metodePembayaran);
+          await m.addColumn(transaksi, transaksi.nominalBayar);
+          await m.addColumn(transaksi, transaksi.kembalian);
+          await m.addColumn(transaksi, transaksi.namaKasir);
+          // Recreate tabel untuk menambah kolom namaBarang sekaligus melepas FK idBarang -> Barang.
+          // newColumns wajib diisi: tanpa itu Drift menyalin nama_barang dari tabel lama
+          // (SQLite mengembalikan string literal 'nama_barang', bukan NULL).
+          // ignore: experimental_member_use
+          await m.alterTable(TableMigration(
+            detailTransaksi,
+            newColumns: [detailTransaksi.namaBarang],
+          ));
         }
       },
       beforeOpen: (details) async {
@@ -133,10 +162,9 @@ class AppDatabase extends _$AppDatabase {
     return update(barang).replace(barangData);
   }
 
-  // Menghapus barang (beserta detail transaksi terkait secara aman)
+  // Menghapus barang. Detail transaksi lama tidak ikut dihapus agar riwayat/struk tetap utuh.
   Future<void> deleteBarang(BarangData barangData) async {
     await transaction(() async {
-      await (delete(detailTransaksi)..where((d) => d.idBarang.equals(barangData.id))).go();
       await (delete(barang)..where((b) => b.id.equals(barangData.id))).go();
       await into(deletedBarang).insert(DeletedBarangCompanion.insert(barangId: barangData.id));
     });
@@ -214,13 +242,32 @@ class AppDatabase extends _$AppDatabase {
     return select(transaksi).watch();
   }
 
-  // Menyimpan struk transaksi lengkap (Header + Detail) dan kurangi stok otomatis
-  Future<void> simpanTransaksi(
-      int totalHarga, List<DetailTransaksiCompanion> rincianKeranjang) async {
-    await transaction(() async {
+  // Menyimpan struk transaksi lengkap (Header + Detail + snapshot pembayaran)
+  // dan kurangi stok otomatis. Mengembalikan ID transaksi yang baru dibuat.
+  Future<int> simpanTransaksi({
+    required int totalHarga,
+    required List<DetailTransaksiCompanion> rincianKeranjang,
+    int? subtotal,
+    int? pajak,
+    double? persentasePajak,
+    String? metodePembayaran,
+    int? nominalBayar,
+    int? kembalian,
+    String? namaKasir,
+  }) async {
+    return transaction(() async {
       // 1. Simpan header ke tabel Transaksi dan ambil ID barunya
       final idTransaksiBaru = await into(transaksi).insert(
-        TransaksiCompanion.insert(totalHarga: totalHarga),
+        TransaksiCompanion.insert(
+          totalHarga: totalHarga,
+          subtotal: Value(subtotal),
+          pajak: Value(pajak),
+          persentasePajak: Value(persentasePajak),
+          metodePembayaran: Value(metodePembayaran),
+          nominalBayar: Value(nominalBayar),
+          kembalian: Value(kembalian),
+          namaKasir: Value(namaKasir),
+        ),
       );
 
       // 2. Simpan setiap item di keranjang ke DetailTransaksi
@@ -240,13 +287,20 @@ class AppDatabase extends _$AppDatabase {
               .write(BarangCompanion(stok: Value(sisaStokBaru)));
         }
       }
+      return idTransaksiBaru;
     });
   }
 
-  // Mengambil detail transaksi beserta nama barang
+  // Mengambil satu transaksi berdasarkan ID (untuk cetak ulang dari snapshot).
+  Future<TransaksiData?> getTransaksiById(int id) {
+    return (select(transaksi)..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
+  // Mengambil detail transaksi. Nama memakai snapshot `namaBarang`; jika null
+  // (transaksi lama), fallback ke tabel Barang lewat left join.
   Future<List<DetailTransaksiWithBarang>> getDetailTransaksi(int idTransaksi) async {
     final query = select(detailTransaksi).join([
-      innerJoin(barang, barang.id.equalsExp(detailTransaksi.idBarang)),
+      leftOuterJoin(barang, barang.id.equalsExp(detailTransaksi.idBarang)),
     ])..where(detailTransaksi.idTransaksi.equals(idTransaksi));
 
     final result = await query.get();
@@ -254,7 +308,7 @@ class AppDatabase extends _$AppDatabase {
     return result.map((row) {
       return DetailTransaksiWithBarang(
         row.readTable(detailTransaksi),
-        row.readTable(barang),
+        row.readTableOrNull(barang),
       );
     }).toList();
   }
@@ -280,9 +334,11 @@ class AppDatabase extends _$AppDatabase {
 
 class DetailTransaksiWithBarang {
   final DetailTransaksiData detail;
-  final BarangData barang;
+  final BarangData? barang;
 
   DetailTransaksiWithBarang(this.detail, this.barang);
+
+  String get nama => detail.namaBarang ?? barang?.nama ?? '(Barang dihapus)';
 }
 
 LazyDatabase _openConnection() {

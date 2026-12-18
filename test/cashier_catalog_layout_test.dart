@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pos_mobile_app/core/layout/cashier_breakpoints.dart';
 import 'package:pos_mobile_app/data/database/app_database.dart';
+import 'package:pos_mobile_app/providers/cart_provider.dart';
 import 'package:pos_mobile_app/providers/category_provider.dart';
 import 'package:pos_mobile_app/providers/inventory_provider.dart';
 import 'package:pos_mobile_app/screens/cashier/widgets/cashier_catalog_pane.dart';
@@ -89,4 +90,42 @@ void main() {
       expect(headerHeight, lessThanOrEqualTo(size.height * 0.25));
     });
   }
+
+  testWidgets('qty badge does not swallow taps on the card', (tester) async {
+    final container = ProviderContainer(
+      overrides: [
+        inventoryProvider
+            .overrideWith(() => _FakeInventory(List.generate(12, _barang))),
+        categoryListProvider.overrideWith(_FakeCategoryList.new),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    tester.view.physicalSize = const Size(640, 360);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Scaffold(
+            body: CashierCatalogPane(layout: CashierLayout.compactLandscape),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(Card).first);
+    await tester.pumpAndSettle();
+    expect(container.read(cartProvider).first.kuantitas, 1);
+
+    // The badge is painted on top of the card's top-right corner; tapping it
+    // must still reach the card's InkWell and add another unit.
+    await tester.tapAt(tester.getCenter(find.text('1')));
+    await tester.pumpAndSettle();
+
+    expect(container.read(cartProvider).first.kuantitas, 2);
+  });
 }

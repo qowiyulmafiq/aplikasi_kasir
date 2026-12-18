@@ -24,6 +24,9 @@ class CustomTextField extends StatelessWidget {
   final int? maxLines;
   final int? minLines;
   final VoidCallback? onTap;
+  final FocusNode? focusNode;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
 
   const CustomTextField({
     super.key,
@@ -47,6 +50,9 @@ class CustomTextField extends StatelessWidget {
     this.maxLines = 1,
     this.minLines,
     this.onTap,
+    this.focusNode,
+    this.textInputAction,
+    this.onSubmitted,
   });
 
   @override
@@ -95,6 +101,9 @@ class CustomTextField extends StatelessWidget {
           maxLines: maxLines,
           minLines: minLines,
           onTap: onTap,
+          focusNode: focusNode,
+          textInputAction: textInputAction,
+          onFieldSubmitted: onSubmitted,
           style: TextStyle(color: colorScheme.onSurface, fontSize: 14),
           decoration: InputDecoration(
             hintText: hintText,

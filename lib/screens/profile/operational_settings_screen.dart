@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../providers/operational_settings_provider.dart';
+import '../../providers/printer_settings_provider.dart';
+import '../../services/printer/printer_device.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/custom_text_field.dart';
 
@@ -38,6 +41,7 @@ class _OperationalSettingsScreenState
   Widget build(BuildContext context) {
     final settings = ref.watch(operationalSettingsNotifierProvider);
     final notifier = ref.read(operationalSettingsNotifierProvider.notifier);
+    final selectedPrinter = ref.watch(printerSettingsNotifierProvider);
 
     // Sinkronkan text jika controller belum diisi / berbeda
     if (_taxController.text.isEmpty && settings.taxPercentage > 0) {
@@ -214,27 +218,57 @@ class _OperationalSettingsScreenState
             ),
             child: Padding(
               padding: const EdgeInsets.all(16.0),
-              child: SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                secondary: Icon(
-                  Icons.print_outlined,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                title: const Text(
-                  'Cetak Struk Otomatis',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  'Otomatis mencetak struk setelah transaksi pembayaran berhasil diproses',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+              child: Column(
+                children: [
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: Icon(
+                      Icons.print_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    title: const Text(
+                      'Cetak Struk Otomatis',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      'Otomatis mencetak struk setelah transaksi pembayaran berhasil diproses',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    value: settings.autoPrintReceipt,
+                    onChanged: (val) {
+                      notifier.updateSettings(autoPrintReceipt: val);
+                    },
                   ),
-                ),
-                value: settings.autoPrintReceipt,
-                onChanged: (val) {
-                  notifier.updateSettings(autoPrintReceipt: val);
-                },
+                  const Divider(height: 24),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      selectedPrinter?.type == PrinterConnectionType.usb
+                          ? Icons.usb
+                          : Icons.print_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    title: const Text(
+                      'Printer Struk',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      selectedPrinter == null
+                          ? 'Belum ada printer dipilih. Ketuk untuk memilih printer Bluetooth/USB.'
+                          : '${selectedPrinter.name} • ${selectedPrinter.type == PrinterConnectionType.usb ? 'USB' : 'Bluetooth'}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color:
+                            Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/profile/printer-settings'),
+                  ),
+                ],
               ),
             ),
           ),

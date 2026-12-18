@@ -582,9 +582,61 @@ class $TransaksiTable extends Transaksi
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("is_synced" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _subtotalMeta =
+      const VerificationMeta('subtotal');
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, totalHarga, tanggalTransaksi, isSynced];
+  late final GeneratedColumn<int> subtotal = GeneratedColumn<int>(
+      'subtotal', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _pajakMeta = const VerificationMeta('pajak');
+  @override
+  late final GeneratedColumn<int> pajak = GeneratedColumn<int>(
+      'pajak', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _persentasePajakMeta =
+      const VerificationMeta('persentasePajak');
+  @override
+  late final GeneratedColumn<double> persentasePajak = GeneratedColumn<double>(
+      'persentase_pajak', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _metodePembayaranMeta =
+      const VerificationMeta('metodePembayaran');
+  @override
+  late final GeneratedColumn<String> metodePembayaran = GeneratedColumn<String>(
+      'metode_pembayaran', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _nominalBayarMeta =
+      const VerificationMeta('nominalBayar');
+  @override
+  late final GeneratedColumn<int> nominalBayar = GeneratedColumn<int>(
+      'nominal_bayar', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _kembalianMeta =
+      const VerificationMeta('kembalian');
+  @override
+  late final GeneratedColumn<int> kembalian = GeneratedColumn<int>(
+      'kembalian', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _namaKasirMeta =
+      const VerificationMeta('namaKasir');
+  @override
+  late final GeneratedColumn<String> namaKasir = GeneratedColumn<String>(
+      'nama_kasir', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        totalHarga,
+        tanggalTransaksi,
+        isSynced,
+        subtotal,
+        pajak,
+        persentasePajak,
+        metodePembayaran,
+        nominalBayar,
+        kembalian,
+        namaKasir
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -616,6 +668,40 @@ class $TransaksiTable extends Transaksi
       context.handle(_isSyncedMeta,
           isSynced.isAcceptableOrUnknown(data['is_synced']!, _isSyncedMeta));
     }
+    if (data.containsKey('subtotal')) {
+      context.handle(_subtotalMeta,
+          subtotal.isAcceptableOrUnknown(data['subtotal']!, _subtotalMeta));
+    }
+    if (data.containsKey('pajak')) {
+      context.handle(
+          _pajakMeta, pajak.isAcceptableOrUnknown(data['pajak']!, _pajakMeta));
+    }
+    if (data.containsKey('persentase_pajak')) {
+      context.handle(
+          _persentasePajakMeta,
+          persentasePajak.isAcceptableOrUnknown(
+              data['persentase_pajak']!, _persentasePajakMeta));
+    }
+    if (data.containsKey('metode_pembayaran')) {
+      context.handle(
+          _metodePembayaranMeta,
+          metodePembayaran.isAcceptableOrUnknown(
+              data['metode_pembayaran']!, _metodePembayaranMeta));
+    }
+    if (data.containsKey('nominal_bayar')) {
+      context.handle(
+          _nominalBayarMeta,
+          nominalBayar.isAcceptableOrUnknown(
+              data['nominal_bayar']!, _nominalBayarMeta));
+    }
+    if (data.containsKey('kembalian')) {
+      context.handle(_kembalianMeta,
+          kembalian.isAcceptableOrUnknown(data['kembalian']!, _kembalianMeta));
+    }
+    if (data.containsKey('nama_kasir')) {
+      context.handle(_namaKasirMeta,
+          namaKasir.isAcceptableOrUnknown(data['nama_kasir']!, _namaKasirMeta));
+    }
     return context;
   }
 
@@ -633,6 +719,20 @@ class $TransaksiTable extends Transaksi
           DriftSqlType.dateTime, data['${effectivePrefix}tanggal_transaksi'])!,
       isSynced: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}is_synced'])!,
+      subtotal: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}subtotal']),
+      pajak: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}pajak']),
+      persentasePajak: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}persentase_pajak']),
+      metodePembayaran: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}metode_pembayaran']),
+      nominalBayar: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}nominal_bayar']),
+      kembalian: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}kembalian']),
+      namaKasir: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}nama_kasir']),
     );
   }
 
@@ -647,11 +747,25 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
   final int totalHarga;
   final DateTime tanggalTransaksi;
   final bool isSynced;
+  final int? subtotal;
+  final int? pajak;
+  final double? persentasePajak;
+  final String? metodePembayaran;
+  final int? nominalBayar;
+  final int? kembalian;
+  final String? namaKasir;
   const TransaksiData(
       {required this.id,
       required this.totalHarga,
       required this.tanggalTransaksi,
-      required this.isSynced});
+      required this.isSynced,
+      this.subtotal,
+      this.pajak,
+      this.persentasePajak,
+      this.metodePembayaran,
+      this.nominalBayar,
+      this.kembalian,
+      this.namaKasir});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -659,6 +773,27 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
     map['total_harga'] = Variable<int>(totalHarga);
     map['tanggal_transaksi'] = Variable<DateTime>(tanggalTransaksi);
     map['is_synced'] = Variable<bool>(isSynced);
+    if (!nullToAbsent || subtotal != null) {
+      map['subtotal'] = Variable<int>(subtotal);
+    }
+    if (!nullToAbsent || pajak != null) {
+      map['pajak'] = Variable<int>(pajak);
+    }
+    if (!nullToAbsent || persentasePajak != null) {
+      map['persentase_pajak'] = Variable<double>(persentasePajak);
+    }
+    if (!nullToAbsent || metodePembayaran != null) {
+      map['metode_pembayaran'] = Variable<String>(metodePembayaran);
+    }
+    if (!nullToAbsent || nominalBayar != null) {
+      map['nominal_bayar'] = Variable<int>(nominalBayar);
+    }
+    if (!nullToAbsent || kembalian != null) {
+      map['kembalian'] = Variable<int>(kembalian);
+    }
+    if (!nullToAbsent || namaKasir != null) {
+      map['nama_kasir'] = Variable<String>(namaKasir);
+    }
     return map;
   }
 
@@ -668,6 +803,26 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
       totalHarga: Value(totalHarga),
       tanggalTransaksi: Value(tanggalTransaksi),
       isSynced: Value(isSynced),
+      subtotal: subtotal == null && nullToAbsent
+          ? const Value.absent()
+          : Value(subtotal),
+      pajak:
+          pajak == null && nullToAbsent ? const Value.absent() : Value(pajak),
+      persentasePajak: persentasePajak == null && nullToAbsent
+          ? const Value.absent()
+          : Value(persentasePajak),
+      metodePembayaran: metodePembayaran == null && nullToAbsent
+          ? const Value.absent()
+          : Value(metodePembayaran),
+      nominalBayar: nominalBayar == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nominalBayar),
+      kembalian: kembalian == null && nullToAbsent
+          ? const Value.absent()
+          : Value(kembalian),
+      namaKasir: namaKasir == null && nullToAbsent
+          ? const Value.absent()
+          : Value(namaKasir),
     );
   }
 
@@ -679,6 +834,13 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
       totalHarga: serializer.fromJson<int>(json['totalHarga']),
       tanggalTransaksi: serializer.fromJson<DateTime>(json['tanggalTransaksi']),
       isSynced: serializer.fromJson<bool>(json['isSynced']),
+      subtotal: serializer.fromJson<int?>(json['subtotal']),
+      pajak: serializer.fromJson<int?>(json['pajak']),
+      persentasePajak: serializer.fromJson<double?>(json['persentasePajak']),
+      metodePembayaran: serializer.fromJson<String?>(json['metodePembayaran']),
+      nominalBayar: serializer.fromJson<int?>(json['nominalBayar']),
+      kembalian: serializer.fromJson<int?>(json['kembalian']),
+      namaKasir: serializer.fromJson<String?>(json['namaKasir']),
     );
   }
   @override
@@ -689,6 +851,13 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
       'totalHarga': serializer.toJson<int>(totalHarga),
       'tanggalTransaksi': serializer.toJson<DateTime>(tanggalTransaksi),
       'isSynced': serializer.toJson<bool>(isSynced),
+      'subtotal': serializer.toJson<int?>(subtotal),
+      'pajak': serializer.toJson<int?>(pajak),
+      'persentasePajak': serializer.toJson<double?>(persentasePajak),
+      'metodePembayaran': serializer.toJson<String?>(metodePembayaran),
+      'nominalBayar': serializer.toJson<int?>(nominalBayar),
+      'kembalian': serializer.toJson<int?>(kembalian),
+      'namaKasir': serializer.toJson<String?>(namaKasir),
     };
   }
 
@@ -696,12 +865,31 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
           {int? id,
           int? totalHarga,
           DateTime? tanggalTransaksi,
-          bool? isSynced}) =>
+          bool? isSynced,
+          Value<int?> subtotal = const Value.absent(),
+          Value<int?> pajak = const Value.absent(),
+          Value<double?> persentasePajak = const Value.absent(),
+          Value<String?> metodePembayaran = const Value.absent(),
+          Value<int?> nominalBayar = const Value.absent(),
+          Value<int?> kembalian = const Value.absent(),
+          Value<String?> namaKasir = const Value.absent()}) =>
       TransaksiData(
         id: id ?? this.id,
         totalHarga: totalHarga ?? this.totalHarga,
         tanggalTransaksi: tanggalTransaksi ?? this.tanggalTransaksi,
         isSynced: isSynced ?? this.isSynced,
+        subtotal: subtotal.present ? subtotal.value : this.subtotal,
+        pajak: pajak.present ? pajak.value : this.pajak,
+        persentasePajak: persentasePajak.present
+            ? persentasePajak.value
+            : this.persentasePajak,
+        metodePembayaran: metodePembayaran.present
+            ? metodePembayaran.value
+            : this.metodePembayaran,
+        nominalBayar:
+            nominalBayar.present ? nominalBayar.value : this.nominalBayar,
+        kembalian: kembalian.present ? kembalian.value : this.kembalian,
+        namaKasir: namaKasir.present ? namaKasir.value : this.namaKasir,
       );
   TransaksiData copyWithCompanion(TransaksiCompanion data) {
     return TransaksiData(
@@ -712,6 +900,19 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
           ? data.tanggalTransaksi.value
           : this.tanggalTransaksi,
       isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
+      subtotal: data.subtotal.present ? data.subtotal.value : this.subtotal,
+      pajak: data.pajak.present ? data.pajak.value : this.pajak,
+      persentasePajak: data.persentasePajak.present
+          ? data.persentasePajak.value
+          : this.persentasePajak,
+      metodePembayaran: data.metodePembayaran.present
+          ? data.metodePembayaran.value
+          : this.metodePembayaran,
+      nominalBayar: data.nominalBayar.present
+          ? data.nominalBayar.value
+          : this.nominalBayar,
+      kembalian: data.kembalian.present ? data.kembalian.value : this.kembalian,
+      namaKasir: data.namaKasir.present ? data.namaKasir.value : this.namaKasir,
     );
   }
 
@@ -721,13 +922,31 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
           ..write('id: $id, ')
           ..write('totalHarga: $totalHarga, ')
           ..write('tanggalTransaksi: $tanggalTransaksi, ')
-          ..write('isSynced: $isSynced')
+          ..write('isSynced: $isSynced, ')
+          ..write('subtotal: $subtotal, ')
+          ..write('pajak: $pajak, ')
+          ..write('persentasePajak: $persentasePajak, ')
+          ..write('metodePembayaran: $metodePembayaran, ')
+          ..write('nominalBayar: $nominalBayar, ')
+          ..write('kembalian: $kembalian, ')
+          ..write('namaKasir: $namaKasir')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, totalHarga, tanggalTransaksi, isSynced);
+  int get hashCode => Object.hash(
+      id,
+      totalHarga,
+      tanggalTransaksi,
+      isSynced,
+      subtotal,
+      pajak,
+      persentasePajak,
+      metodePembayaran,
+      nominalBayar,
+      kembalian,
+      namaKasir);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -735,7 +954,14 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
           other.id == this.id &&
           other.totalHarga == this.totalHarga &&
           other.tanggalTransaksi == this.tanggalTransaksi &&
-          other.isSynced == this.isSynced);
+          other.isSynced == this.isSynced &&
+          other.subtotal == this.subtotal &&
+          other.pajak == this.pajak &&
+          other.persentasePajak == this.persentasePajak &&
+          other.metodePembayaran == this.metodePembayaran &&
+          other.nominalBayar == this.nominalBayar &&
+          other.kembalian == this.kembalian &&
+          other.namaKasir == this.namaKasir);
 }
 
 class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
@@ -743,29 +969,64 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
   final Value<int> totalHarga;
   final Value<DateTime> tanggalTransaksi;
   final Value<bool> isSynced;
+  final Value<int?> subtotal;
+  final Value<int?> pajak;
+  final Value<double?> persentasePajak;
+  final Value<String?> metodePembayaran;
+  final Value<int?> nominalBayar;
+  final Value<int?> kembalian;
+  final Value<String?> namaKasir;
   const TransaksiCompanion({
     this.id = const Value.absent(),
     this.totalHarga = const Value.absent(),
     this.tanggalTransaksi = const Value.absent(),
     this.isSynced = const Value.absent(),
+    this.subtotal = const Value.absent(),
+    this.pajak = const Value.absent(),
+    this.persentasePajak = const Value.absent(),
+    this.metodePembayaran = const Value.absent(),
+    this.nominalBayar = const Value.absent(),
+    this.kembalian = const Value.absent(),
+    this.namaKasir = const Value.absent(),
   });
   TransaksiCompanion.insert({
     this.id = const Value.absent(),
     required int totalHarga,
     this.tanggalTransaksi = const Value.absent(),
     this.isSynced = const Value.absent(),
+    this.subtotal = const Value.absent(),
+    this.pajak = const Value.absent(),
+    this.persentasePajak = const Value.absent(),
+    this.metodePembayaran = const Value.absent(),
+    this.nominalBayar = const Value.absent(),
+    this.kembalian = const Value.absent(),
+    this.namaKasir = const Value.absent(),
   }) : totalHarga = Value(totalHarga);
   static Insertable<TransaksiData> custom({
     Expression<int>? id,
     Expression<int>? totalHarga,
     Expression<DateTime>? tanggalTransaksi,
     Expression<bool>? isSynced,
+    Expression<int>? subtotal,
+    Expression<int>? pajak,
+    Expression<double>? persentasePajak,
+    Expression<String>? metodePembayaran,
+    Expression<int>? nominalBayar,
+    Expression<int>? kembalian,
+    Expression<String>? namaKasir,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (totalHarga != null) 'total_harga': totalHarga,
       if (tanggalTransaksi != null) 'tanggal_transaksi': tanggalTransaksi,
       if (isSynced != null) 'is_synced': isSynced,
+      if (subtotal != null) 'subtotal': subtotal,
+      if (pajak != null) 'pajak': pajak,
+      if (persentasePajak != null) 'persentase_pajak': persentasePajak,
+      if (metodePembayaran != null) 'metode_pembayaran': metodePembayaran,
+      if (nominalBayar != null) 'nominal_bayar': nominalBayar,
+      if (kembalian != null) 'kembalian': kembalian,
+      if (namaKasir != null) 'nama_kasir': namaKasir,
     });
   }
 
@@ -773,12 +1034,26 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
       {Value<int>? id,
       Value<int>? totalHarga,
       Value<DateTime>? tanggalTransaksi,
-      Value<bool>? isSynced}) {
+      Value<bool>? isSynced,
+      Value<int?>? subtotal,
+      Value<int?>? pajak,
+      Value<double?>? persentasePajak,
+      Value<String?>? metodePembayaran,
+      Value<int?>? nominalBayar,
+      Value<int?>? kembalian,
+      Value<String?>? namaKasir}) {
     return TransaksiCompanion(
       id: id ?? this.id,
       totalHarga: totalHarga ?? this.totalHarga,
       tanggalTransaksi: tanggalTransaksi ?? this.tanggalTransaksi,
       isSynced: isSynced ?? this.isSynced,
+      subtotal: subtotal ?? this.subtotal,
+      pajak: pajak ?? this.pajak,
+      persentasePajak: persentasePajak ?? this.persentasePajak,
+      metodePembayaran: metodePembayaran ?? this.metodePembayaran,
+      nominalBayar: nominalBayar ?? this.nominalBayar,
+      kembalian: kembalian ?? this.kembalian,
+      namaKasir: namaKasir ?? this.namaKasir,
     );
   }
 
@@ -797,6 +1072,27 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
     if (isSynced.present) {
       map['is_synced'] = Variable<bool>(isSynced.value);
     }
+    if (subtotal.present) {
+      map['subtotal'] = Variable<int>(subtotal.value);
+    }
+    if (pajak.present) {
+      map['pajak'] = Variable<int>(pajak.value);
+    }
+    if (persentasePajak.present) {
+      map['persentase_pajak'] = Variable<double>(persentasePajak.value);
+    }
+    if (metodePembayaran.present) {
+      map['metode_pembayaran'] = Variable<String>(metodePembayaran.value);
+    }
+    if (nominalBayar.present) {
+      map['nominal_bayar'] = Variable<int>(nominalBayar.value);
+    }
+    if (kembalian.present) {
+      map['kembalian'] = Variable<int>(kembalian.value);
+    }
+    if (namaKasir.present) {
+      map['nama_kasir'] = Variable<String>(namaKasir.value);
+    }
     return map;
   }
 
@@ -806,7 +1102,14 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
           ..write('id: $id, ')
           ..write('totalHarga: $totalHarga, ')
           ..write('tanggalTransaksi: $tanggalTransaksi, ')
-          ..write('isSynced: $isSynced')
+          ..write('isSynced: $isSynced, ')
+          ..write('subtotal: $subtotal, ')
+          ..write('pajak: $pajak, ')
+          ..write('persentasePajak: $persentasePajak, ')
+          ..write('metodePembayaran: $metodePembayaran, ')
+          ..write('nominalBayar: $nominalBayar, ')
+          ..write('kembalian: $kembalian, ')
+          ..write('namaKasir: $namaKasir')
           ..write(')'))
         .toString();
   }
@@ -841,10 +1144,13 @@ class $DetailTransaksiTable extends DetailTransaksi
   @override
   late final GeneratedColumn<int> idBarang = GeneratedColumn<int>(
       'id_barang', aliasedName, false,
-      type: DriftSqlType.int,
-      requiredDuringInsert: true,
-      defaultConstraints:
-          GeneratedColumn.constraintIsAlways('REFERENCES barang (id)'));
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _namaBarangMeta =
+      const VerificationMeta('namaBarang');
+  @override
+  late final GeneratedColumn<String> namaBarang = GeneratedColumn<String>(
+      'nama_barang', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _kuantitasMeta =
       const VerificationMeta('kuantitas');
   @override
@@ -865,7 +1171,7 @@ class $DetailTransaksiTable extends DetailTransaksi
       type: DriftSqlType.int, requiredDuringInsert: true);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, idTransaksi, idBarang, kuantitas, hargaSatuan, subtotal];
+      [id, idTransaksi, idBarang, namaBarang, kuantitas, hargaSatuan, subtotal];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -893,6 +1199,12 @@ class $DetailTransaksiTable extends DetailTransaksi
           idBarang.isAcceptableOrUnknown(data['id_barang']!, _idBarangMeta));
     } else if (isInserting) {
       context.missing(_idBarangMeta);
+    }
+    if (data.containsKey('nama_barang')) {
+      context.handle(
+          _namaBarangMeta,
+          namaBarang.isAcceptableOrUnknown(
+              data['nama_barang']!, _namaBarangMeta));
     }
     if (data.containsKey('kuantitas')) {
       context.handle(_kuantitasMeta,
@@ -929,6 +1241,8 @@ class $DetailTransaksiTable extends DetailTransaksi
           .read(DriftSqlType.int, data['${effectivePrefix}id_transaksi'])!,
       idBarang: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}id_barang'])!,
+      namaBarang: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}nama_barang']),
       kuantitas: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}kuantitas'])!,
       hargaSatuan: attachedDatabase.typeMapping
@@ -949,6 +1263,7 @@ class DetailTransaksiData extends DataClass
   final int id;
   final int idTransaksi;
   final int idBarang;
+  final String? namaBarang;
   final int kuantitas;
   final int hargaSatuan;
   final int subtotal;
@@ -956,6 +1271,7 @@ class DetailTransaksiData extends DataClass
       {required this.id,
       required this.idTransaksi,
       required this.idBarang,
+      this.namaBarang,
       required this.kuantitas,
       required this.hargaSatuan,
       required this.subtotal});
@@ -965,6 +1281,9 @@ class DetailTransaksiData extends DataClass
     map['id'] = Variable<int>(id);
     map['id_transaksi'] = Variable<int>(idTransaksi);
     map['id_barang'] = Variable<int>(idBarang);
+    if (!nullToAbsent || namaBarang != null) {
+      map['nama_barang'] = Variable<String>(namaBarang);
+    }
     map['kuantitas'] = Variable<int>(kuantitas);
     map['harga_satuan'] = Variable<int>(hargaSatuan);
     map['subtotal'] = Variable<int>(subtotal);
@@ -976,6 +1295,9 @@ class DetailTransaksiData extends DataClass
       id: Value(id),
       idTransaksi: Value(idTransaksi),
       idBarang: Value(idBarang),
+      namaBarang: namaBarang == null && nullToAbsent
+          ? const Value.absent()
+          : Value(namaBarang),
       kuantitas: Value(kuantitas),
       hargaSatuan: Value(hargaSatuan),
       subtotal: Value(subtotal),
@@ -989,6 +1311,7 @@ class DetailTransaksiData extends DataClass
       id: serializer.fromJson<int>(json['id']),
       idTransaksi: serializer.fromJson<int>(json['idTransaksi']),
       idBarang: serializer.fromJson<int>(json['idBarang']),
+      namaBarang: serializer.fromJson<String?>(json['namaBarang']),
       kuantitas: serializer.fromJson<int>(json['kuantitas']),
       hargaSatuan: serializer.fromJson<int>(json['hargaSatuan']),
       subtotal: serializer.fromJson<int>(json['subtotal']),
@@ -1001,6 +1324,7 @@ class DetailTransaksiData extends DataClass
       'id': serializer.toJson<int>(id),
       'idTransaksi': serializer.toJson<int>(idTransaksi),
       'idBarang': serializer.toJson<int>(idBarang),
+      'namaBarang': serializer.toJson<String?>(namaBarang),
       'kuantitas': serializer.toJson<int>(kuantitas),
       'hargaSatuan': serializer.toJson<int>(hargaSatuan),
       'subtotal': serializer.toJson<int>(subtotal),
@@ -1011,6 +1335,7 @@ class DetailTransaksiData extends DataClass
           {int? id,
           int? idTransaksi,
           int? idBarang,
+          Value<String?> namaBarang = const Value.absent(),
           int? kuantitas,
           int? hargaSatuan,
           int? subtotal}) =>
@@ -1018,6 +1343,7 @@ class DetailTransaksiData extends DataClass
         id: id ?? this.id,
         idTransaksi: idTransaksi ?? this.idTransaksi,
         idBarang: idBarang ?? this.idBarang,
+        namaBarang: namaBarang.present ? namaBarang.value : this.namaBarang,
         kuantitas: kuantitas ?? this.kuantitas,
         hargaSatuan: hargaSatuan ?? this.hargaSatuan,
         subtotal: subtotal ?? this.subtotal,
@@ -1028,6 +1354,8 @@ class DetailTransaksiData extends DataClass
       idTransaksi:
           data.idTransaksi.present ? data.idTransaksi.value : this.idTransaksi,
       idBarang: data.idBarang.present ? data.idBarang.value : this.idBarang,
+      namaBarang:
+          data.namaBarang.present ? data.namaBarang.value : this.namaBarang,
       kuantitas: data.kuantitas.present ? data.kuantitas.value : this.kuantitas,
       hargaSatuan:
           data.hargaSatuan.present ? data.hargaSatuan.value : this.hargaSatuan,
@@ -1041,6 +1369,7 @@ class DetailTransaksiData extends DataClass
           ..write('id: $id, ')
           ..write('idTransaksi: $idTransaksi, ')
           ..write('idBarang: $idBarang, ')
+          ..write('namaBarang: $namaBarang, ')
           ..write('kuantitas: $kuantitas, ')
           ..write('hargaSatuan: $hargaSatuan, ')
           ..write('subtotal: $subtotal')
@@ -1049,8 +1378,8 @@ class DetailTransaksiData extends DataClass
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, idTransaksi, idBarang, kuantitas, hargaSatuan, subtotal);
+  int get hashCode => Object.hash(
+      id, idTransaksi, idBarang, namaBarang, kuantitas, hargaSatuan, subtotal);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1058,6 +1387,7 @@ class DetailTransaksiData extends DataClass
           other.id == this.id &&
           other.idTransaksi == this.idTransaksi &&
           other.idBarang == this.idBarang &&
+          other.namaBarang == this.namaBarang &&
           other.kuantitas == this.kuantitas &&
           other.hargaSatuan == this.hargaSatuan &&
           other.subtotal == this.subtotal);
@@ -1067,6 +1397,7 @@ class DetailTransaksiCompanion extends UpdateCompanion<DetailTransaksiData> {
   final Value<int> id;
   final Value<int> idTransaksi;
   final Value<int> idBarang;
+  final Value<String?> namaBarang;
   final Value<int> kuantitas;
   final Value<int> hargaSatuan;
   final Value<int> subtotal;
@@ -1074,6 +1405,7 @@ class DetailTransaksiCompanion extends UpdateCompanion<DetailTransaksiData> {
     this.id = const Value.absent(),
     this.idTransaksi = const Value.absent(),
     this.idBarang = const Value.absent(),
+    this.namaBarang = const Value.absent(),
     this.kuantitas = const Value.absent(),
     this.hargaSatuan = const Value.absent(),
     this.subtotal = const Value.absent(),
@@ -1082,6 +1414,7 @@ class DetailTransaksiCompanion extends UpdateCompanion<DetailTransaksiData> {
     this.id = const Value.absent(),
     required int idTransaksi,
     required int idBarang,
+    this.namaBarang = const Value.absent(),
     required int kuantitas,
     required int hargaSatuan,
     required int subtotal,
@@ -1094,6 +1427,7 @@ class DetailTransaksiCompanion extends UpdateCompanion<DetailTransaksiData> {
     Expression<int>? id,
     Expression<int>? idTransaksi,
     Expression<int>? idBarang,
+    Expression<String>? namaBarang,
     Expression<int>? kuantitas,
     Expression<int>? hargaSatuan,
     Expression<int>? subtotal,
@@ -1102,6 +1436,7 @@ class DetailTransaksiCompanion extends UpdateCompanion<DetailTransaksiData> {
       if (id != null) 'id': id,
       if (idTransaksi != null) 'id_transaksi': idTransaksi,
       if (idBarang != null) 'id_barang': idBarang,
+      if (namaBarang != null) 'nama_barang': namaBarang,
       if (kuantitas != null) 'kuantitas': kuantitas,
       if (hargaSatuan != null) 'harga_satuan': hargaSatuan,
       if (subtotal != null) 'subtotal': subtotal,
@@ -1112,6 +1447,7 @@ class DetailTransaksiCompanion extends UpdateCompanion<DetailTransaksiData> {
       {Value<int>? id,
       Value<int>? idTransaksi,
       Value<int>? idBarang,
+      Value<String?>? namaBarang,
       Value<int>? kuantitas,
       Value<int>? hargaSatuan,
       Value<int>? subtotal}) {
@@ -1119,6 +1455,7 @@ class DetailTransaksiCompanion extends UpdateCompanion<DetailTransaksiData> {
       id: id ?? this.id,
       idTransaksi: idTransaksi ?? this.idTransaksi,
       idBarang: idBarang ?? this.idBarang,
+      namaBarang: namaBarang ?? this.namaBarang,
       kuantitas: kuantitas ?? this.kuantitas,
       hargaSatuan: hargaSatuan ?? this.hargaSatuan,
       subtotal: subtotal ?? this.subtotal,
@@ -1136,6 +1473,9 @@ class DetailTransaksiCompanion extends UpdateCompanion<DetailTransaksiData> {
     }
     if (idBarang.present) {
       map['id_barang'] = Variable<int>(idBarang.value);
+    }
+    if (namaBarang.present) {
+      map['nama_barang'] = Variable<String>(namaBarang.value);
     }
     if (kuantitas.present) {
       map['kuantitas'] = Variable<int>(kuantitas.value);
@@ -1155,6 +1495,7 @@ class DetailTransaksiCompanion extends UpdateCompanion<DetailTransaksiData> {
           ..write('id: $id, ')
           ..write('idTransaksi: $idTransaksi, ')
           ..write('idBarang: $idBarang, ')
+          ..write('namaBarang: $namaBarang, ')
           ..write('kuantitas: $kuantitas, ')
           ..write('hargaSatuan: $hargaSatuan, ')
           ..write('subtotal: $subtotal')
@@ -1604,28 +1945,6 @@ typedef $$BarangTableUpdateCompanionBuilder = BarangCompanion Function({
   Value<DateTime> updatedAt,
 });
 
-final class $$BarangTableReferences
-    extends BaseReferences<_$AppDatabase, $BarangTable, BarangData> {
-  $$BarangTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static MultiTypedResultKey<$DetailTransaksiTable, List<DetailTransaksiData>>
-      _detailTransaksiRefsTable(_$AppDatabase db) =>
-          MultiTypedResultKey.fromTable(db.detailTransaksi,
-              aliasName: $_aliasNameGenerator(
-                  db.barang.id, db.detailTransaksi.idBarang));
-
-  $$DetailTransaksiTableProcessedTableManager get detailTransaksiRefs {
-    final manager =
-        $$DetailTransaksiTableTableManager($_db, $_db.detailTransaksi)
-            .filter((f) => f.idBarang.id($_item.id));
-
-    final cache =
-        $_typedResult.readTableOrNull(_detailTransaksiRefsTable($_db));
-    return ProcessedTableManager(
-        manager.$state.copyWith(prefetchedData: cache));
-  }
-}
-
 class $$BarangTableFilterComposer
     extends Composer<_$AppDatabase, $BarangTable> {
   $$BarangTableFilterComposer({
@@ -1667,27 +1986,6 @@ class $$BarangTableFilterComposer
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
-
-  Expression<bool> detailTransaksiRefs(
-      Expression<bool> Function($$DetailTransaksiTableFilterComposer f) f) {
-    final $$DetailTransaksiTableFilterComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.id,
-        referencedTable: $db.detailTransaksi,
-        getReferencedColumn: (t) => t.idBarang,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$DetailTransaksiTableFilterComposer(
-              $db: $db,
-              $table: $db.detailTransaksi,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return f(composer);
-  }
 }
 
 class $$BarangTableOrderingComposer
@@ -1774,27 +2072,6 @@ class $$BarangTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
-
-  Expression<T> detailTransaksiRefs<T extends Object>(
-      Expression<T> Function($$DetailTransaksiTableAnnotationComposer a) f) {
-    final $$DetailTransaksiTableAnnotationComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.id,
-        referencedTable: $db.detailTransaksi,
-        getReferencedColumn: (t) => t.idBarang,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$DetailTransaksiTableAnnotationComposer(
-              $db: $db,
-              $table: $db.detailTransaksi,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return f(composer);
-  }
 }
 
 class $$BarangTableTableManager extends RootTableManager<
@@ -1806,9 +2083,9 @@ class $$BarangTableTableManager extends RootTableManager<
     $$BarangTableAnnotationComposer,
     $$BarangTableCreateCompanionBuilder,
     $$BarangTableUpdateCompanionBuilder,
-    (BarangData, $$BarangTableReferences),
+    (BarangData, BaseReferences<_$AppDatabase, $BarangTable, BarangData>),
     BarangData,
-    PrefetchHooks Function({bool detailTransaksiRefs})> {
+    PrefetchHooks Function()> {
   $$BarangTableTableManager(_$AppDatabase db, $BarangTable table)
       : super(TableManagerState(
           db: db,
@@ -1872,34 +2149,9 @@ class $$BarangTableTableManager extends RootTableManager<
             updatedAt: updatedAt,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) =>
-                  (e.readTable(table), $$BarangTableReferences(db, table, e)))
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
               .toList(),
-          prefetchHooksCallback: ({detailTransaksiRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (detailTransaksiRefs) db.detailTransaksi
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (detailTransaksiRefs)
-                    await $_getPrefetchedData(
-                        currentTable: table,
-                        referencedTable: $$BarangTableReferences
-                            ._detailTransaksiRefsTable(db),
-                        managerFromTypedResult: (p0) =>
-                            $$BarangTableReferences(db, table, p0)
-                                .detailTransaksiRefs,
-                        referencedItemsForCurrentItem: (item,
-                                referencedItems) =>
-                            referencedItems.where((e) => e.idBarang == item.id),
-                        typedResults: items)
-                ];
-              },
-            );
-          },
+          prefetchHooksCallback: null,
         ));
 }
 
@@ -1912,20 +2164,34 @@ typedef $$BarangTableProcessedTableManager = ProcessedTableManager<
     $$BarangTableAnnotationComposer,
     $$BarangTableCreateCompanionBuilder,
     $$BarangTableUpdateCompanionBuilder,
-    (BarangData, $$BarangTableReferences),
+    (BarangData, BaseReferences<_$AppDatabase, $BarangTable, BarangData>),
     BarangData,
-    PrefetchHooks Function({bool detailTransaksiRefs})>;
+    PrefetchHooks Function()>;
 typedef $$TransaksiTableCreateCompanionBuilder = TransaksiCompanion Function({
   Value<int> id,
   required int totalHarga,
   Value<DateTime> tanggalTransaksi,
   Value<bool> isSynced,
+  Value<int?> subtotal,
+  Value<int?> pajak,
+  Value<double?> persentasePajak,
+  Value<String?> metodePembayaran,
+  Value<int?> nominalBayar,
+  Value<int?> kembalian,
+  Value<String?> namaKasir,
 });
 typedef $$TransaksiTableUpdateCompanionBuilder = TransaksiCompanion Function({
   Value<int> id,
   Value<int> totalHarga,
   Value<DateTime> tanggalTransaksi,
   Value<bool> isSynced,
+  Value<int?> subtotal,
+  Value<int?> pajak,
+  Value<double?> persentasePajak,
+  Value<String?> metodePembayaran,
+  Value<int?> nominalBayar,
+  Value<int?> kembalian,
+  Value<String?> namaKasir,
 });
 
 final class $$TransaksiTableReferences
@@ -1972,6 +2238,29 @@ class $$TransaksiTableFilterComposer
   ColumnFilters<bool> get isSynced => $composableBuilder(
       column: $table.isSynced, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<int> get subtotal => $composableBuilder(
+      column: $table.subtotal, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get pajak => $composableBuilder(
+      column: $table.pajak, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get persentasePajak => $composableBuilder(
+      column: $table.persentasePajak,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get metodePembayaran => $composableBuilder(
+      column: $table.metodePembayaran,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get nominalBayar => $composableBuilder(
+      column: $table.nominalBayar, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get kembalian => $composableBuilder(
+      column: $table.kembalian, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get namaKasir => $composableBuilder(
+      column: $table.namaKasir, builder: (column) => ColumnFilters(column));
+
   Expression<bool> detailTransaksiRefs(
       Expression<bool> Function($$DetailTransaksiTableFilterComposer f) f) {
     final $$DetailTransaksiTableFilterComposer composer = $composerBuilder(
@@ -2015,6 +2304,30 @@ class $$TransaksiTableOrderingComposer
 
   ColumnOrderings<bool> get isSynced => $composableBuilder(
       column: $table.isSynced, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get subtotal => $composableBuilder(
+      column: $table.subtotal, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get pajak => $composableBuilder(
+      column: $table.pajak, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get persentasePajak => $composableBuilder(
+      column: $table.persentasePajak,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get metodePembayaran => $composableBuilder(
+      column: $table.metodePembayaran,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get nominalBayar => $composableBuilder(
+      column: $table.nominalBayar,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get kembalian => $composableBuilder(
+      column: $table.kembalian, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get namaKasir => $composableBuilder(
+      column: $table.namaKasir, builder: (column) => ColumnOrderings(column));
 }
 
 class $$TransaksiTableAnnotationComposer
@@ -2037,6 +2350,27 @@ class $$TransaksiTableAnnotationComposer
 
   GeneratedColumn<bool> get isSynced =>
       $composableBuilder(column: $table.isSynced, builder: (column) => column);
+
+  GeneratedColumn<int> get subtotal =>
+      $composableBuilder(column: $table.subtotal, builder: (column) => column);
+
+  GeneratedColumn<int> get pajak =>
+      $composableBuilder(column: $table.pajak, builder: (column) => column);
+
+  GeneratedColumn<double> get persentasePajak => $composableBuilder(
+      column: $table.persentasePajak, builder: (column) => column);
+
+  GeneratedColumn<String> get metodePembayaran => $composableBuilder(
+      column: $table.metodePembayaran, builder: (column) => column);
+
+  GeneratedColumn<int> get nominalBayar => $composableBuilder(
+      column: $table.nominalBayar, builder: (column) => column);
+
+  GeneratedColumn<int> get kembalian =>
+      $composableBuilder(column: $table.kembalian, builder: (column) => column);
+
+  GeneratedColumn<String> get namaKasir =>
+      $composableBuilder(column: $table.namaKasir, builder: (column) => column);
 
   Expression<T> detailTransaksiRefs<T extends Object>(
       Expression<T> Function($$DetailTransaksiTableAnnotationComposer a) f) {
@@ -2087,24 +2421,52 @@ class $$TransaksiTableTableManager extends RootTableManager<
             Value<int> totalHarga = const Value.absent(),
             Value<DateTime> tanggalTransaksi = const Value.absent(),
             Value<bool> isSynced = const Value.absent(),
+            Value<int?> subtotal = const Value.absent(),
+            Value<int?> pajak = const Value.absent(),
+            Value<double?> persentasePajak = const Value.absent(),
+            Value<String?> metodePembayaran = const Value.absent(),
+            Value<int?> nominalBayar = const Value.absent(),
+            Value<int?> kembalian = const Value.absent(),
+            Value<String?> namaKasir = const Value.absent(),
           }) =>
               TransaksiCompanion(
             id: id,
             totalHarga: totalHarga,
             tanggalTransaksi: tanggalTransaksi,
             isSynced: isSynced,
+            subtotal: subtotal,
+            pajak: pajak,
+            persentasePajak: persentasePajak,
+            metodePembayaran: metodePembayaran,
+            nominalBayar: nominalBayar,
+            kembalian: kembalian,
+            namaKasir: namaKasir,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
             required int totalHarga,
             Value<DateTime> tanggalTransaksi = const Value.absent(),
             Value<bool> isSynced = const Value.absent(),
+            Value<int?> subtotal = const Value.absent(),
+            Value<int?> pajak = const Value.absent(),
+            Value<double?> persentasePajak = const Value.absent(),
+            Value<String?> metodePembayaran = const Value.absent(),
+            Value<int?> nominalBayar = const Value.absent(),
+            Value<int?> kembalian = const Value.absent(),
+            Value<String?> namaKasir = const Value.absent(),
           }) =>
               TransaksiCompanion.insert(
             id: id,
             totalHarga: totalHarga,
             tanggalTransaksi: tanggalTransaksi,
             isSynced: isSynced,
+            subtotal: subtotal,
+            pajak: pajak,
+            persentasePajak: persentasePajak,
+            metodePembayaran: metodePembayaran,
+            nominalBayar: nominalBayar,
+            kembalian: kembalian,
+            namaKasir: namaKasir,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
@@ -2157,6 +2519,7 @@ typedef $$DetailTransaksiTableCreateCompanionBuilder = DetailTransaksiCompanion
   Value<int> id,
   required int idTransaksi,
   required int idBarang,
+  Value<String?> namaBarang,
   required int kuantitas,
   required int hargaSatuan,
   required int subtotal,
@@ -2166,6 +2529,7 @@ typedef $$DetailTransaksiTableUpdateCompanionBuilder = DetailTransaksiCompanion
   Value<int> id,
   Value<int> idTransaksi,
   Value<int> idBarang,
+  Value<String?> namaBarang,
   Value<int> kuantitas,
   Value<int> hargaSatuan,
   Value<int> subtotal,
@@ -2189,19 +2553,6 @@ final class $$DetailTransaksiTableReferences extends BaseReferences<
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: [item]));
   }
-
-  static $BarangTable _idBarangTable(_$AppDatabase db) => db.barang.createAlias(
-      $_aliasNameGenerator(db.detailTransaksi.idBarang, db.barang.id));
-
-  $$BarangTableProcessedTableManager? get idBarang {
-    if ($_item.idBarang == null) return null;
-    final manager = $$BarangTableTableManager($_db, $_db.barang)
-        .filter((f) => f.id($_item.idBarang!));
-    final item = $_typedResult.readTableOrNull(_idBarangTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-        manager.$state.copyWith(prefetchedData: [item]));
-  }
 }
 
 class $$DetailTransaksiTableFilterComposer
@@ -2215,6 +2566,12 @@ class $$DetailTransaksiTableFilterComposer
   });
   ColumnFilters<int> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get idBarang => $composableBuilder(
+      column: $table.idBarang, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get namaBarang => $composableBuilder(
+      column: $table.namaBarang, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get kuantitas => $composableBuilder(
       column: $table.kuantitas, builder: (column) => ColumnFilters(column));
@@ -2244,26 +2601,6 @@ class $$DetailTransaksiTableFilterComposer
             ));
     return composer;
   }
-
-  $$BarangTableFilterComposer get idBarang {
-    final $$BarangTableFilterComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.idBarang,
-        referencedTable: $db.barang,
-        getReferencedColumn: (t) => t.id,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$BarangTableFilterComposer(
-              $db: $db,
-              $table: $db.barang,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return composer;
-  }
 }
 
 class $$DetailTransaksiTableOrderingComposer
@@ -2277,6 +2614,12 @@ class $$DetailTransaksiTableOrderingComposer
   });
   ColumnOrderings<int> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get idBarang => $composableBuilder(
+      column: $table.idBarang, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get namaBarang => $composableBuilder(
+      column: $table.namaBarang, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<int> get kuantitas => $composableBuilder(
       column: $table.kuantitas, builder: (column) => ColumnOrderings(column));
@@ -2306,26 +2649,6 @@ class $$DetailTransaksiTableOrderingComposer
             ));
     return composer;
   }
-
-  $$BarangTableOrderingComposer get idBarang {
-    final $$BarangTableOrderingComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.idBarang,
-        referencedTable: $db.barang,
-        getReferencedColumn: (t) => t.id,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$BarangTableOrderingComposer(
-              $db: $db,
-              $table: $db.barang,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return composer;
-  }
 }
 
 class $$DetailTransaksiTableAnnotationComposer
@@ -2339,6 +2662,12 @@ class $$DetailTransaksiTableAnnotationComposer
   });
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get idBarang =>
+      $composableBuilder(column: $table.idBarang, builder: (column) => column);
+
+  GeneratedColumn<String> get namaBarang => $composableBuilder(
+      column: $table.namaBarang, builder: (column) => column);
 
   GeneratedColumn<int> get kuantitas =>
       $composableBuilder(column: $table.kuantitas, builder: (column) => column);
@@ -2368,26 +2697,6 @@ class $$DetailTransaksiTableAnnotationComposer
             ));
     return composer;
   }
-
-  $$BarangTableAnnotationComposer get idBarang {
-    final $$BarangTableAnnotationComposer composer = $composerBuilder(
-        composer: this,
-        getCurrentColumn: (t) => t.idBarang,
-        referencedTable: $db.barang,
-        getReferencedColumn: (t) => t.id,
-        builder: (joinBuilder,
-                {$addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer}) =>
-            $$BarangTableAnnotationComposer(
-              $db: $db,
-              $table: $db.barang,
-              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-              joinBuilder: joinBuilder,
-              $removeJoinBuilderFromRootComposer:
-                  $removeJoinBuilderFromRootComposer,
-            ));
-    return composer;
-  }
 }
 
 class $$DetailTransaksiTableTableManager extends RootTableManager<
@@ -2401,7 +2710,7 @@ class $$DetailTransaksiTableTableManager extends RootTableManager<
     $$DetailTransaksiTableUpdateCompanionBuilder,
     (DetailTransaksiData, $$DetailTransaksiTableReferences),
     DetailTransaksiData,
-    PrefetchHooks Function({bool idTransaksi, bool idBarang})> {
+    PrefetchHooks Function({bool idTransaksi})> {
   $$DetailTransaksiTableTableManager(
       _$AppDatabase db, $DetailTransaksiTable table)
       : super(TableManagerState(
@@ -2417,6 +2726,7 @@ class $$DetailTransaksiTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             Value<int> idTransaksi = const Value.absent(),
             Value<int> idBarang = const Value.absent(),
+            Value<String?> namaBarang = const Value.absent(),
             Value<int> kuantitas = const Value.absent(),
             Value<int> hargaSatuan = const Value.absent(),
             Value<int> subtotal = const Value.absent(),
@@ -2425,6 +2735,7 @@ class $$DetailTransaksiTableTableManager extends RootTableManager<
             id: id,
             idTransaksi: idTransaksi,
             idBarang: idBarang,
+            namaBarang: namaBarang,
             kuantitas: kuantitas,
             hargaSatuan: hargaSatuan,
             subtotal: subtotal,
@@ -2433,6 +2744,7 @@ class $$DetailTransaksiTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             required int idTransaksi,
             required int idBarang,
+            Value<String?> namaBarang = const Value.absent(),
             required int kuantitas,
             required int hargaSatuan,
             required int subtotal,
@@ -2441,6 +2753,7 @@ class $$DetailTransaksiTableTableManager extends RootTableManager<
             id: id,
             idTransaksi: idTransaksi,
             idBarang: idBarang,
+            namaBarang: namaBarang,
             kuantitas: kuantitas,
             hargaSatuan: hargaSatuan,
             subtotal: subtotal,
@@ -2451,7 +2764,7 @@ class $$DetailTransaksiTableTableManager extends RootTableManager<
                     $$DetailTransaksiTableReferences(db, table, e)
                   ))
               .toList(),
-          prefetchHooksCallback: ({idTransaksi = false, idBarang = false}) {
+          prefetchHooksCallback: ({idTransaksi = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [],
@@ -2479,16 +2792,6 @@ class $$DetailTransaksiTableTableManager extends RootTableManager<
                         .id,
                   ) as T;
                 }
-                if (idBarang) {
-                  state = state.withJoin(
-                    currentTable: table,
-                    currentColumn: table.idBarang,
-                    referencedTable:
-                        $$DetailTransaksiTableReferences._idBarangTable(db),
-                    referencedColumn:
-                        $$DetailTransaksiTableReferences._idBarangTable(db).id,
-                  ) as T;
-                }
 
                 return state;
               },
@@ -2511,7 +2814,7 @@ typedef $$DetailTransaksiTableProcessedTableManager = ProcessedTableManager<
     $$DetailTransaksiTableUpdateCompanionBuilder,
     (DetailTransaksiData, $$DetailTransaksiTableReferences),
     DetailTransaksiData,
-    PrefetchHooks Function({bool idTransaksi, bool idBarang})>;
+    PrefetchHooks Function({bool idTransaksi})>;
 typedef $$KategoriTableCreateCompanionBuilder = KategoriCompanion Function({
   Value<int> id,
   required String nama,

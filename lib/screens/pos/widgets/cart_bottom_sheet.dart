@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/cart_provider.dart';
 import '../../../providers/operational_settings_provider.dart';
+import '../../../providers/user_profile_provider.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/dialog_helper.dart';
 import '../../../widgets/custom_text_field.dart';
+import '../../../widgets/transaction_success_dialog.dart';
 
 class CartBottomSheet extends ConsumerStatefulWidget {
   const CartBottomSheet({super.key});
@@ -35,11 +37,19 @@ enum MetodePembayaran { tunai, qris }
 
 class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
   final TextEditingController _bayarController = TextEditingController();
+  final FocusNode _bayarFocusNode = FocusNode();
+
+  /// Stable key so the cash field element (and its focus/text input
+  /// connection) is reparented, not rebuilt, when the sheet switches between
+  /// the normal layout and keyboard mode.
+  final GlobalKey _bayarFieldKey = GlobalKey();
+
   MetodePembayaran _metodePembayaran = MetodePembayaran.tunai;
 
   @override
   void dispose() {
     _bayarController.dispose();
+    _bayarFocusNode.dispose();
     super.dispose();
   }
 
@@ -77,6 +87,12 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
         (sheetMaxHeight - viewInsetsBottom).clamp(0.0, sheetMaxHeight);
     final isShortLandscape =
         media.size.width > media.size.height && media.size.height < 480;
+    final keyboardOpen = viewInsetsBottom > 0;
+    final heightAboveKeyboard = media.size.height - viewInsetsBottom;
+    // "Keyboard mode" only when the soft keyboard leaves too little room for
+    // the regular footer (landscape phones / short portrait). Tablets and tall
+    // screens keep the normal layout.
+    final keyboardMode = keyboardOpen && heightAboveKeyboard < 480;
     // With very little room left (keyboard open on a short phone) the sheet
     // switches to dense chrome so the pinned confirm button still fits.
     final isDense = maxHeight < 240;
@@ -95,9 +111,11 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       dense: isDense,
     );
 
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 150),
-      curve: Curves.easeOut,
+    return Padding(
+      // Reserve the keyboard inset so the content always sits right above
+      // the soft keyboard. A plain Padding (not AnimatedPadding) keeps the
+      // layout switch atomic: during the closing animation the sheet would
+      // otherwise be squeezed into the old compact height and overflow.
       padding: EdgeInsets.only(bottom: viewInsetsBottom),
       child: Container(
         constraints: BoxConstraints(maxHeight: maxHeight),
@@ -105,93 +123,218 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
           color: scheme.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
-        child: Column(
-          children: [
-            _buildHeader(
-              context,
-              cart,
-              cartNotifier,
-              scheme,
-              totalQuantity: totalQuantity,
-              dense: isDense,
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: isShortLandscape
-                  ? LayoutBuilder(
-                      builder: (context, constraints) {
-                        final paymentWidth =
-                            (constraints.maxWidth * 0.42).clamp(300.0, 360.0);
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: _buildItemList(
-                                context,
-                                cart,
-                                cartNotifier,
-                              ),
-                            ),
-                            const VerticalDivider(width: 1),
-                            SizedBox(
-                              width: paymentWidth,
-                              child: _buildFooter(
-                                context: context,
-                                opSettings: opSettings,
-                                grandTotal: grandTotal,
-                                subtotal: subtotal,
-                                taxAmount: taxAmount,
-                                kembalian: kembalian,
-                                isKurang: isKurang,
-                                confirmButton: confirmButton,
-                                compact: true,
-                                dense: isDense,
-                                keyboardOpen: viewInsetsBottom > 0,
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    )
-                  : LayoutBuilder(
-                      builder: (context, constraints) {
-                        return Column(
-                          children: [
-                            Expanded(
-                              child: _buildItemList(
-                                context,
-                                cart,
-                                cartNotifier,
-                              ),
-                            ),
-                            const Divider(height: 1),
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxHeight: constraints.maxHeight * 0.75,
-                              ),
-                              child: _buildFooter(
-                                context: context,
-                                opSettings: opSettings,
-                                grandTotal: grandTotal,
-                                subtotal: subtotal,
-                                taxAmount: taxAmount,
-                                kembalian: kembalian,
-                                isKurang: isKurang,
-                                confirmButton: confirmButton,
-                                compact: false,
-                                dense: isDense,
-                                keyboardOpen: viewInsetsBottom > 0,
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
+        child: keyboardMode
+            ? _buildKeyboardModeBody(
+                context: context,
+                grandTotal: grandTotal,
+                kembalian: kembalian,
+                isKurang: isKurang,
+              )
+            : Column(
+                children: [
+                  _buildHeader(
+                    context,
+                    cart,
+                    cartNotifier,
+                    scheme,
+                    totalQuantity: totalQuantity,
+                    dense: isDense,
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: isShortLandscape
+                        ? LayoutBuilder(
+                            builder: (context, constraints) {
+                              final paymentWidth = (constraints.maxWidth * 0.42)
+                                  .clamp(300.0, 360.0);
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    child: _buildItemList(
+                                      context,
+                                      cart,
+                                      cartNotifier,
+                                    ),
+                                  ),
+                                  const VerticalDivider(width: 1),
+                                  SizedBox(
+                                    width: paymentWidth,
+                                    child: _buildFooter(
+                                      context: context,
+                                      opSettings: opSettings,
+                                      grandTotal: grandTotal,
+                                      subtotal: subtotal,
+                                      taxAmount: taxAmount,
+                                      kembalian: kembalian,
+                                      isKurang: isKurang,
+                                      confirmButton: confirmButton,
+                                      compact: true,
+                                      dense: isDense,
+                                      keyboardOpen: keyboardOpen,
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          )
+                        : LayoutBuilder(
+                            builder: (context, constraints) {
+                              return Column(
+                                children: [
+                                  Expanded(
+                                    child: _buildItemList(
+                                      context,
+                                      cart,
+                                      cartNotifier,
+                                    ),
+                                  ),
+                                  const Divider(height: 1),
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxHeight: constraints.maxHeight * 0.75,
+                                    ),
+                                    child: _buildFooter(
+                                      context: context,
+                                      opSettings: opSettings,
+                                      grandTotal: grandTotal,
+                                      subtotal: subtotal,
+                                      taxAmount: taxAmount,
+                                      kembalian: kembalian,
+                                      isKurang: isKurang,
+                                      confirmButton: confirmButton,
+                                      compact: false,
+                                      dense: isDense,
+                                      keyboardOpen: keyboardOpen,
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
       ),
     );
+  }
+
+  /// Compact right column used only while the soft keyboard is open on a
+  /// short screen. The item list, payment-method toggle, quick chips and the
+  /// confirm button are hidden so the cash field and the live change line fit
+  /// right above the keyboard. The view-inset `Padding` in `build` already
+  /// reserves `viewInsets.bottom`; the scroll view is a fallback for very
+  /// short screens so no RenderFlex overflow can happen.
+  Widget _buildKeyboardModeBody({
+    required BuildContext context,
+    required int grandTotal,
+    required int kembalian,
+    required bool isKurang,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final hasInput = _bayarController.text.isNotEmpty;
+    final showKurang = hasInput && isKurang;
+    final liveAmount = hasInput ? kembalian.abs() : 0;
+
+    return SingleChildScrollView(
+      key: const ValueKey('checkoutKeyboardScroll'),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Total to pay: one small line.
+          Row(
+            key: const ValueKey('keyboardModeTotal'),
+            children: [
+              Text(
+                'Total',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    CurrencyFormatter.formatRupiah(grandTotal),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: scheme.primary,
+                      height: 1.1,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (_metodePembayaran == MetodePembayaran.tunai)
+            _buildCashField(compact: true),
+          const SizedBox(height: 8),
+          // Live change / short line reusing the existing calculation.
+          Text(
+            '${showKurang ? 'Kurang' : 'Kembalian'} '
+            '${CurrencyFormatter.formatRupiah(liveAmount)}',
+            key: const ValueKey('keyboardChangeLine'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: showKurang ? scheme.error : scheme.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The single cash field, shared by the normal and keyboard-mode layouts.
+  /// The controller and focus node live in `State`; the global key lets the
+  /// element move between layouts without losing focus or typed text.
+  Widget _buildCashField({bool compact = false}) {
+    return CustomTextField(
+      key: _bayarFieldKey,
+      label: compact ? null : 'Uang Dibayar Pelanggan',
+      controller: _bayarController,
+      focusNode: _bayarFocusNode,
+      keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _finishCashEntry(),
+      hintText: compact ? 'Uang dibayar' : '0',
+      prefixText: 'Rp ',
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        const _ThousandsSeparatorInputFormatter(),
+      ],
+      suffixIcon: _bayarController.text.isNotEmpty
+          ? IconButton(
+              icon: const Icon(Icons.clear, size: 18),
+              onPressed: () {
+                setState(() {
+                  _bayarController.clear();
+                });
+              },
+            )
+          : null,
+      onChanged: (val) {
+        setState(() {}); // Refresh kalkulasi kembalian
+      },
+    );
+  }
+
+  /// Done on the soft keyboard: drop focus, close the keyboard and let the
+  /// sheet return to the normal layout with the entered amount.
+  void _finishCashEntry() {
+    _bayarFocusNode.unfocus();
+    setState(() {});
   }
 
   Widget _buildHeader(
@@ -342,8 +485,10 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     Cart cartNotifier,
   ) {
     if (cart.isEmpty) {
+      // Scrollable supaya keranjang yang dikosongkan saat sheet sedang
+      // mengecil (mis. setelah checkout sebelum sheet ditutup) tidak overflow.
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -724,30 +869,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
 
         // INPUT NOMINAL & KEMBALIAN (Hanya Tampil Jika Tunai)
         if (_metodePembayaran == MetodePembayaran.tunai) ...[
-          CustomTextField(
-            label: 'Uang Dibayar Pelanggan',
-            controller: _bayarController,
-            keyboardType: TextInputType.number,
-            hintText: '0',
-            prefixText: 'Rp ',
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              const _ThousandsSeparatorInputFormatter(),
-            ],
-            suffixIcon: _bayarController.text.isNotEmpty
-                ? IconButton(
-                    icon: const Icon(Icons.clear, size: 18),
-                    onPressed: () {
-                      setState(() {
-                        _bayarController.clear();
-                      });
-                    },
-                  )
-                : null,
-            onChanged: (val) {
-              setState(() {}); // Refresh kalkulasi kembalian
-            },
-          ),
+          _buildCashField(),
           if (showQuickAmounts) ...[
             const SizedBox(height: 8),
             // Equal-width chips: never clipped, never off-screen.
@@ -1011,154 +1133,31 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             : uangDibayar;
     final kembalianAkhir = nominalBayarAkhir - grandTotal;
 
-    await cartNotifier.checkout(opSettings);
+    final transactionId = await cartNotifier.checkout(
+      opSettings,
+      metodePembayaran: _metodePembayaran.name,
+      nominalBayar: nominalBayarAkhir,
+      kembalian: kembalianAkhir,
+      namaKasir: ref.read(userProfileNotifierProvider).namaKasir,
+    );
 
-    if (!mounted) return;
+    if (!mounted || transactionId == null) return;
     Navigator.pop(context);
 
-    if (opSettings.autoPrintReceipt) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Mencetak struk transaksi secara otomatis...'),
-          backgroundColor: Theme.of(context).colorScheme.primary,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-
-    _showSuccessDialog(
-      opSettings: opSettings,
+    // Dialog memakai snapshot transaksi yang baru tersimpan; auto-print dan
+    // tombol "Cetak Struk" membaca ulang dari database lewat ReceiptPrintService.
+    TransactionSuccessDialog.show(
+      context,
+      transactionId: transactionId,
+      metodePembayaran: _metodePembayaran.name,
+      enableTax: opSettings.enableTax,
+      taxPercentage: opSettings.taxPercentage,
       subtotal: subtotal,
       taxAmount: taxAmount,
       grandTotal: grandTotal,
-      nominalBayarAkhir: nominalBayarAkhir,
-      kembalianAkhir: kembalianAkhir,
-    );
-  }
-
-  void _showSuccessDialog({
-    required OperationalSettings opSettings,
-    required int subtotal,
-    required int taxAmount,
-    required int grandTotal,
-    required int nominalBayarAkhir,
-    required int kembalianAkhir,
-  }) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        title: const Row(
-          children: [
-            Icon(Icons.check_circle, color: Colors.green, size: 28),
-            SizedBox(width: 8),
-            Text('Transaksi Berhasil!'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Detail Transaksi:',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Metode:'),
-                Text(
-                  _metodePembayaran == MetodePembayaran.qris
-                      ? 'QRIS / Transfer'
-                      : 'Tunai',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-            if (opSettings.enableTax) ...[
-              const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Subtotal:'),
-                  Text(CurrencyFormatter.formatRupiah(subtotal)),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                      'Pajak (${opSettings.taxPercentage.toStringAsFixed(opSettings.taxPercentage.truncateToDouble() == opSettings.taxPercentage ? 0 : 1)}%):'),
-                  Text(CurrencyFormatter.formatRupiah(taxAmount)),
-                ],
-              ),
-            ],
-            const SizedBox(height: 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Total:'),
-                Text(CurrencyFormatter.formatRupiah(grandTotal),
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-              ],
-            ),
-            if (_metodePembayaran == MetodePembayaran.tunai) ...[
-              const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Dibayar:'),
-                  Text(CurrencyFormatter.formatRupiah(nominalBayarAkhir)),
-                ],
-              ),
-              const Divider(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Kembalian:',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
-                  Text(
-                    CurrencyFormatter.formatRupiah(kembalianAkhir),
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: const Text('Fitur cetak struk segera hadir!'),
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                ),
-              );
-            },
-            child: const Text('Cetak Struk'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              foregroundColor: Theme.of(context).colorScheme.onPrimary,
-            ),
-            child: const Text('Selesai'),
-          ),
-        ],
-      ),
+      nominalBayar: nominalBayarAkhir,
+      kembalian: kembalianAkhir,
+      autoPrint: opSettings.autoPrintReceipt,
     );
   }
 }

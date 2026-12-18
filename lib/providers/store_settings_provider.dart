@@ -42,11 +42,20 @@ class StoreSettings {
 @riverpod
 class StoreSettingsNotifier extends _$StoreSettingsNotifier {
   SharedPreferences? _prefs;
+  Future<void>? _loadFuture;
 
   @override
   StoreSettings build() {
-    _initPrefs();
+    _loadFuture = _initPrefs();
     return StoreSettings();
+  }
+
+  /// Menunggu pembacaan preferensi selesai lalu mengembalikan pengaturan toko.
+  /// Dipakai sebelum mencetak agar header/ukuran kertas tidak memakai default.
+  Future<StoreSettings> ensureLoaded() async {
+    final pending = _loadFuture;
+    if (pending != null) await pending;
+    return state;
   }
 
   Future<void> _initPrefs() async {

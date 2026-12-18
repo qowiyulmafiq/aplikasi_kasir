@@ -1,0 +1,284 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../providers/printer_settings_provider.dart';
+import '../providers/receipt_print_provider.dart';
+import '../providers/store_settings_provider.dart';
+import '../services/printer/printer_device.dart';
+import '../utils/currency_formatter.dart';
+
+/// Dialog sukses transaksi yang dipakai bersama oleh POS dan Mode Kasir.
+///
+/// Tombol "Cetak Struk" mencetak dari snapshot transaksi yang baru disimpan.
+/// Jika [autoPrint] aktif, struk langsung dicetak setelah dialog muncul.
+class TransactionSuccessDialog extends ConsumerStatefulWidget {
+  const TransactionSuccessDialog({
+    super.key,
+    required this.transactionId,
+    required this.metodePembayaran,
+    required this.enableTax,
+    required this.taxPercentage,
+    required this.subtotal,
+    required this.taxAmount,
+    required this.grandTotal,
+    required this.nominalBayar,
+    required this.kembalian,
+    this.autoPrint = false,
+  });
+
+  final int transactionId;
+  final String metodePembayaran;
+  final bool enableTax;
+  final double taxPercentage;
+  final int subtotal;
+  final int taxAmount;
+  final int grandTotal;
+  final int nominalBayar;
+  final int kembalian;
+  final bool autoPrint;
+
+  static Future<void> show(
+    BuildContext context, {
+    required int transactionId,
+    required String metodePembayaran,
+    required bool enableTax,
+    required double taxPercentage,
+    required int subtotal,
+    required int taxAmount,
+    required int grandTotal,
+    required int nominalBayar,
+    required int kembalian,
+    bool autoPrint = false,
+  }) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => TransactionSuccessDialog(
+        transactionId: transactionId,
+        metodePembayaran: metodePembayaran,
+        enableTax: enableTax,
+        taxPercentage: taxPercentage,
+        subtotal: subtotal,
+        taxAmount: taxAmount,
+        grandTotal: grandTotal,
+        nominalBayar: nominalBayar,
+        kembalian: kembalian,
+        autoPrint: autoPrint,
+      ),
+    );
+  }
+
+  @override
+  ConsumerState<TransactionSuccessDialog> createState() =>
+      _TransactionSuccessDialogState();
+}
+
+class _TransactionSuccessDialogState
+    extends ConsumerState<TransactionSuccessDialog> {
+  bool _printing = false;
+  String? _printStatus;
+  bool _printFailed = false;
+
+  bool get _isCash => widget.metodePembayaran.toLowerCase() != 'qris';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoPrint) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _printReceipt();
+      });
+    }
+  }
+
+  Future<void> _printReceipt() async {
+    if (_printing) return;
+    setState(() {
+      _printing = true;
+      _printStatus = null;
+      _printFailed = false;
+    });
+
+    final service = ref.read(receiptPrintServiceProvider);
+    final printerNotifier = ref.read(printerSettingsNotifierProvider.notifier);
+    final storeNotifier = ref.read(storeSettingsNotifierProvider.notifier);
+
+    try {
+      final printer = await printerNotifier.ensureLoaded();
+      final store = await storeNotifier.ensureLoaded();
+      await service.printTransaction(
+        transactionId: widget.transactionId,
+        printer: printer,
+        store: store,
+      );
+      if (!mounted) return;
+      setState(() {
+        _printing = false;
+        _printFailed = false;
+        _printStatus = 'Struk berhasil dicetak.';
+      });
+    } on PrinterException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _printing = false;
+        _printFailed = true;
+        _printStatus = e.message;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _printing = false;
+        _printFailed = true;
+        _printStatus = 'Gagal mencetak struk: $e';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Mulai muat preferensi lebih awal dan tahan provider selama dialog hidup.
+    ref.watch(printerSettingsNotifierProvider);
+    ref.watch(storeSettingsNotifierProvider);
+    final scheme = Theme.of(context).colorScheme;
+    final taxLabel = widget.taxPercentage.toStringAsFixed(
+      widget.taxPercentage.truncateToDouble() == widget.taxPercentage ? 0 : 1,
+    );
+
+    return AlertDialog(
+      scrollable: true,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      title: const Row(
+        children: [
+          Icon(Icons.check_circle, color: Colors.green, size: 28),
+          SizedBox(width: 8),
+          Flexible(child: Text('Transaksi Berhasil!')),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Detail Transaksi:',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Metode:'),
+              Text(
+                _isCash ? 'Tunai' : 'QRIS / Transfer',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          if (widget.enableTax) ...[
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Subtotal:'),
+                Text(CurrencyFormatter.formatRupiah(widget.subtotal)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Pajak ($taxLabel%):'),
+                Text(CurrencyFormatter.formatRupiah(widget.taxAmount)),
+              ],
+            ),
+          ],
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Total:'),
+              Text(
+                CurrencyFormatter.formatRupiah(widget.grandTotal),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          if (_isCash) ...[
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Dibayar:'),
+                Text(CurrencyFormatter.formatRupiah(widget.nominalBayar)),
+              ],
+            ),
+            const Divider(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Kembalian:',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+                Text(
+                  CurrencyFormatter.formatRupiah(widget.kembalian),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: scheme.primary,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (_printing || _printStatus != null) ...[
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_printing)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Icon(
+                    _printFailed ? Icons.error_outline : Icons.print_outlined,
+                    size: 18,
+                    color: _printFailed ? scheme.error : scheme.primary,
+                  ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _printing ? 'Mencetak struk...' : (_printStatus ?? ''),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color:
+                          _printFailed ? scheme.error : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton.icon(
+          onPressed: _printing ? null : _printReceipt,
+          icon: const Icon(Icons.print_outlined, size: 18),
+          label: const Text('Cetak Struk'),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: scheme.primary,
+            foregroundColor: scheme.onPrimary,
+          ),
+          child: const Text('Selesai'),
+        ),
+      ],
+    );
+  }
+}

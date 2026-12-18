@@ -10,6 +10,7 @@ import '../../screens/profile/profile_screen.dart';
 import '../../screens/profile/store_settings_screen.dart';
 import '../../screens/profile/system_settings_screen.dart';
 import '../../screens/profile/operational_settings_screen.dart';
+import '../../screens/profile/printer_settings_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
@@ -71,6 +72,11 @@ final GoRouter appRouter = GoRouter(
       path: '/profile/operational-settings',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const OperationalSettingsScreen(),
+    ),
+    GoRoute(
+      path: '/profile/printer-settings',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const PrinterSettingsScreen(),
     ),
   ],
 );

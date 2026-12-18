@@ -71,7 +71,11 @@ Future<int> _openSheet(
       .getGrandTotal(container.read(operationalSettingsNotifierProvider));
 }
 
-Future<void> _openKeyboard(WidgetTester tester, Size size) async {
+Future<void> _openKeyboard(
+  WidgetTester tester,
+  Size size,
+  double inset,
+) async {
   final field = find.byType(TextField).first;
   // Bring the cash field into view inside the right-column scroll area,
   // then focus it before simulating the keyboard inset.
@@ -79,9 +83,7 @@ Future<void> _openKeyboard(WidgetTester tester, Size size) async {
   await tester.pumpAndSettle();
   await tester.tap(field);
   await tester.pump();
-  tester.view.viewInsets = FakeViewPadding(
-    bottom: size.height < 480 ? 200 : 300,
-  );
+  tester.view.viewInsets = FakeViewPadding(bottom: inset);
   await tester.pumpAndSettle();
 }
 
@@ -90,9 +92,20 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  const sizes = [Size(640, 360), Size(800, 360), Size(360, 640)];
+  const sizes = [
+    Size(640, 360),
+    Size(800, 360),
+    Size(360, 640),
+    Size(1280, 800),
+  ];
   const itemCounts = [1, 5, 15, 40];
   const themes = [Brightness.light, Brightness.dark];
+
+  double keyboardInsetFor(Size size) {
+    if (size.height < 480) return 200;
+    if (size.height >= 800) return 300;
+    return 300;
+  }
 
   for (final size in sizes) {
     for (final itemCount in itemCounts) {
@@ -103,6 +116,10 @@ void main() {
             '$itemCount items ${brightness.name} '
             '${keyboard ? 'keyboard' : 'no keyboard'}',
             (tester) async {
+              final inset = keyboardInsetFor(size);
+              // Compact keyboard mode kicks in only when the keyboard leaves
+              // less than ~480dp of usable height.
+              final keyboardMode = keyboard && size.height - inset < 480;
               final grandTotal = await _openSheet(
                 tester,
                 size,
@@ -110,7 +127,7 @@ void main() {
                 brightness: brightness,
               );
               if (keyboard) {
-                await _openKeyboard(tester, size);
+                await _openKeyboard(tester, size, inset);
               }
 
               expect(tester.takeException(), isNull);
@@ -121,93 +138,142 @@ void main() {
                   tester.getSize(find.byType(CartBottomSheet)).height;
               expect(sheetHeight, lessThanOrEqualTo(size.height * 0.9 + 1));
 
-              // Item count label is "N jenis · M pcs".
-              expect(
-                find.text('$itemCount jenis · $itemCount pcs'),
-                findsOneWidget,
-              );
-
-              // Count chip + clear action form a group in the top-right.
-              final countRect =
-                  tester.getRect(find.byKey(const ValueKey('itemCountChip')));
-              final clearRect =
-                  tester.getRect(find.byKey(const ValueKey('clearCartAction')));
-              expect(
-                  clearRect.right, greaterThanOrEqualTo(sheetRect.right - 16));
-              expect(countRect.right, lessThanOrEqualTo(clearRect.left + 1));
-              expect(countRect.center.dx, greaterThan(sheetRect.center.dx));
-              expect(
-                countRect.bottom,
-                lessThan(sheetRect.top + sheetRect.height * 0.3),
-              );
-
-              // Pinned total stays visible above the scrollable area.
-              final totalText = CurrencyFormatter.formatRupiah(grandTotal);
-              final pinnedTotal = find.byKey(const ValueKey('pinnedTotal'));
-              expect(
-                find.descendant(
-                  of: pinnedTotal,
-                  matching: find.text(totalText),
-                ),
-                findsOneWidget,
-              );
-              final totalRect = tester.getRect(pinnedTotal);
-              expect(totalRect.top, greaterThanOrEqualTo(sheetRect.top));
-              // Pinned total lives above the payment scroll viewport.
-              expect(
-                totalRect.bottom,
-                lessThanOrEqualTo(
-                  tester.getRect(find.byKey(_paymentScroll)).top + 1,
-                ),
-              );
-
-              // Confirm button is always pinned and reachable.
-              final confirm = find.text('Selesaikan Transaksi');
-              expect(confirm, findsOneWidget);
               final keyboardInset =
                   keyboard ? tester.view.viewInsets.bottom : 0.0;
-              expect(
-                tester.getRect(confirm).bottom,
-                lessThanOrEqualTo(size.height - keyboardInset + 1),
-              );
+              final keyboardTop = size.height - keyboardInset;
 
-              if (keyboard) {
-                // Chips are hidden while the keyboard is open.
+              if (keyboardMode) {
+                // Compact keyboard mode: total + cash field + live change.
+                expect(find.text('$itemCount jenis · $itemCount pcs'),
+                    findsNothing);
+                expect(find.byKey(const ValueKey('cartItemList')),
+                    findsNothing);
+                expect(find.text('Selesaikan Transaksi'), findsNothing);
+                expect(
+                  find.byKey(const ValueKey('keyboardModeTotal')),
+                  findsOneWidget,
+                );
+
+                final fieldRect = tester.getRect(find.byType(TextField).first);
+                expect(fieldRect.top, greaterThanOrEqualTo(sheetRect.top - 1));
+                expect(fieldRect.bottom, lessThanOrEqualTo(keyboardTop + 1));
+
+                final changeLine =
+                    find.byKey(const ValueKey('keyboardChangeLine'));
+                expect(changeLine, findsOneWidget);
+                expect(
+                  tester.getRect(changeLine).bottom,
+                  lessThanOrEqualTo(keyboardTop + 1),
+                );
+
+                // Toggle, chips and confirm button are hidden meanwhile.
                 for (final label in _quickLabels) {
                   expect(
                     find.byKey(ValueKey('quickAmount_$label')),
                     findsNothing,
                   );
                 }
+                expect(find.text('QRIS / Transfer'), findsNothing);
+                expect(find.text('QRIS'), findsNothing);
               } else {
-                // Equal-width quick amount chips, fully inside the sheet.
-                final widths = <double>[];
-                for (final label in _quickLabels) {
-                  final chip = find.byKey(ValueKey('quickAmount_$label'));
-                  expect(chip, findsOneWidget);
-                  final rect = tester.getRect(chip);
-                  widths.add(rect.width);
-                  expect(rect.left, greaterThanOrEqualTo(sheetRect.left));
-                  expect(rect.right, lessThanOrEqualTo(sheetRect.right));
-                }
-                expect(widths.reduce((a, b) => a < b ? a : b),
-                    closeTo(widths.reduce((a, b) => a > b ? a : b), 0.5));
-              }
+                // Item count label is "N jenis · M pcs".
+                expect(
+                  find.text('$itemCount jenis · $itemCount pcs'),
+                  findsOneWidget,
+                );
 
-              // Card rows keep a >=56dp height and the list scrolls.
-              final row = tester.getSize(
-                find.byKey(const ValueKey('cartItemRow_0')),
-              );
-              expect(row.height, greaterThanOrEqualTo(56));
+                // Count chip + clear action form a group in the top-right.
+                final countRect = tester
+                    .getRect(find.byKey(const ValueKey('itemCountChip')));
+                final clearRect = tester
+                    .getRect(find.byKey(const ValueKey('clearCartAction')));
+                expect(clearRect.right,
+                    greaterThanOrEqualTo(sheetRect.right - 16));
+                expect(countRect.right, lessThanOrEqualTo(clearRect.left + 1));
+                expect(countRect.center.dx, greaterThan(sheetRect.center.dx));
+                expect(
+                  countRect.bottom,
+                  lessThan(sheetRect.top + sheetRect.height * 0.3),
+                );
 
-              if (itemCount > 1) {
-                final list = find.byKey(const ValueKey('cartItemList'));
-                expect(list, findsOneWidget);
-                await tester.drag(list, const Offset(0, -10000));
-                await tester.pumpAndSettle();
-                expect(find.text('Item $itemCount'), findsOneWidget);
+                // Pinned total stays visible above the scrollable area.
+                final totalText = CurrencyFormatter.formatRupiah(grandTotal);
+                final pinnedTotal = find.byKey(const ValueKey('pinnedTotal'));
+                expect(
+                  find.descendant(
+                    of: pinnedTotal,
+                    matching: find.text(totalText),
+                  ),
+                  findsOneWidget,
+                );
+                final totalRect = tester.getRect(pinnedTotal);
+                expect(totalRect.top, greaterThanOrEqualTo(sheetRect.top));
+                // Pinned total lives above the payment scroll viewport.
+                expect(
+                  totalRect.bottom,
+                  lessThanOrEqualTo(
+                    tester.getRect(find.byKey(_paymentScroll)).top + 1,
+                  ),
+                );
+
+                // Confirm button is always pinned and reachable.
+                final confirm = find.text('Selesaikan Transaksi');
                 expect(confirm, findsOneWidget);
-                expect(tester.takeException(), isNull);
+                expect(
+                  tester.getRect(confirm).bottom,
+                  lessThanOrEqualTo(keyboardTop + 1),
+                );
+
+                // The cash field itself never sits under the keyboard.
+                final fieldRect = tester.getRect(find.byType(TextField).first);
+                expect(
+                  fieldRect.bottom,
+                  lessThanOrEqualTo(keyboardTop + 1),
+                );
+
+                if (keyboard) {
+                  // Chips are hidden while the keyboard is open.
+                  for (final label in _quickLabels) {
+                    expect(
+                      find.byKey(ValueKey('quickAmount_$label')),
+                      findsNothing,
+                    );
+                  }
+                } else {
+                  // Equal-width quick amount chips, fully inside the sheet.
+                  final widths = <double>[];
+                  for (final label in _quickLabels) {
+                    final chip = find.byKey(ValueKey('quickAmount_$label'));
+                    expect(chip, findsOneWidget);
+                    final rect = tester.getRect(chip);
+                    widths.add(rect.width);
+                    expect(rect.left, greaterThanOrEqualTo(sheetRect.left));
+                    expect(rect.right, lessThanOrEqualTo(sheetRect.right));
+                  }
+                  expect(
+                      widths.reduce((a, b) => a < b ? a : b),
+                      closeTo(
+                          widths.reduce((a, b) => a > b ? a : b), 0.5));
+                }
+
+                // Card rows keep a >=56dp height and the list scrolls.
+                final row = tester.getSize(
+                  find.byKey(const ValueKey('cartItemRow_0')),
+                );
+                expect(row.height, greaterThanOrEqualTo(56));
+
+                if (itemCount > 1) {
+                  final list = find.byKey(const ValueKey('cartItemList'));
+                  expect(list, findsOneWidget);
+                  await tester.drag(list, const Offset(0, -10000));
+                  await tester.pumpAndSettle();
+                  expect(find.text('Item $itemCount'), findsOneWidget);
+                  expect(
+                    find.text('Selesaikan Transaksi'),
+                    findsOneWidget,
+                  );
+                  expect(tester.takeException(), isNull);
+                }
               }
             },
           );
@@ -215,6 +281,72 @@ void main() {
       }
     }
   }
+
+  testWidgets(
+      'keyboard mode keeps field + live change above keyboard, '
+      'Done restores the normal layout', (tester) async {
+    const size = Size(640, 360);
+    const inset = 200.0;
+    final grandTotal = await _openSheet(
+      tester,
+      size,
+      itemCount: 5,
+      brightness: Brightness.light,
+    );
+
+    // Type in the normal layout first, then open the keyboard: the value must
+    // survive the switch to keyboard mode.
+    final field = find.byType(TextField).first;
+    await tester.enterText(field, '30000');
+    await tester.pumpAndSettle();
+    expect(find.text('30.000'), findsOneWidget);
+
+    await _openKeyboard(tester, size, inset);
+
+    // Compact layout: field, total line and live change are above the
+    // keyboard; toggle/chips/confirm are hidden.
+    expect(find.byKey(const ValueKey('keyboardModeTotal')), findsOneWidget);
+    expect(find.text('Selesaikan Transaksi'), findsNothing);
+    final keyboardTop = size.height - inset;
+    expect(tester.getRect(field).bottom, lessThanOrEqualTo(keyboardTop + 1));
+
+    // Focus and the typed value survived the layout switch (no new
+    // controller/focus node): the same node still owns focus.
+    final editable = tester.widget<EditableText>(find.byType(EditableText));
+    expect(editable.focusNode.hasFocus, isTrue);
+    expect(find.text('30.000'), findsOneWidget);
+
+    // Typing through the surviving focus connection updates the live line.
+    await tester.enterText(field, '${grandTotal + 5000}');
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        CurrencyFormatter.formatRupiah(grandTotal + 5000, withSymbol: false),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Kembalian ${CurrencyFormatter.formatRupiah(5000)}'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+
+    // Done closes the keyboard -> normal layout returns with the value.
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('keyboardModeTotal')), findsNothing);
+    expect(find.text('Selesaikan Transaksi'), findsOneWidget);
+    expect(find.text('Kembalian'), findsOneWidget);
+    expect(
+      find.text(
+        CurrencyFormatter.formatRupiah(grandTotal + 5000, withSymbol: false),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('cash input is digits-only with thousand separators',
       (tester) async {

@@ -5,7 +5,11 @@ import '../../utils/currency_formatter.dart';
 import '../../utils/dialog_helper.dart';
 import '../../providers/history_provider.dart';
 import '../../providers/database_provider.dart';
+import '../../providers/printer_settings_provider.dart';
+import '../../providers/receipt_print_provider.dart';
+import '../../providers/store_settings_provider.dart';
 import '../../data/database/app_database.dart';
+import '../../services/printer/printer_device.dart';
 
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
@@ -50,7 +54,10 @@ class HistoryScreen extends ConsumerWidget {
                 ? Center(
                     child: Text(
                       'Tidak ada transaksi',
-                      style: TextStyle(fontSize: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      style: TextStyle(
+                          fontSize: 16,
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   )
                 : ListView.builder(
@@ -67,7 +74,8 @@ class HistoryScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildSummaryHeader(BuildContext context, int revenue, int count, String omzetLabel) {
+  Widget _buildSummaryHeader(
+      BuildContext context, int revenue, int count, String omzetLabel) {
     return Container(
       padding: const EdgeInsets.all(16),
       color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
@@ -97,7 +105,8 @@ class HistoryScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildSummaryCard(BuildContext context, String title, String value, IconData icon, Color color) {
+  Widget _buildSummaryCard(BuildContext context, String title, String value,
+      IconData icon, Color color) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -122,7 +131,9 @@ class HistoryScreen extends ConsumerWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -157,7 +168,8 @@ class HistoryScreen extends ConsumerWidget {
                   borderSide: BorderSide.none,
                 ),
                 filled: true,
-                fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                fillColor:
+                    Theme.of(context).colorScheme.surfaceContainerHighest,
               ),
               onChanged: (value) {
                 ref.read(historySearchQueryProvider.notifier).setQuery(value);
@@ -170,7 +182,8 @@ class HistoryScreen extends ConsumerWidget {
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+              border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant),
             ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<DateFilter>(
@@ -178,13 +191,19 @@ class HistoryScreen extends ConsumerWidget {
                 icon: const Icon(Icons.filter_list),
                 onChanged: (DateFilter? newValue) {
                   if (newValue != null) {
-                    ref.read(historyDateFilterProvider.notifier).setFilter(newValue);
+                    ref
+                        .read(historyDateFilterProvider.notifier)
+                        .setFilter(newValue);
                   }
                 },
                 items: const [
-                  DropdownMenuItem(value: DateFilter.today, child: Text('Hari Ini')),
-                  DropdownMenuItem(value: DateFilter.last7Days, child: Text('7 Hari Terakhir')),
-                  DropdownMenuItem(value: DateFilter.thisMonth, child: Text('Bulan Ini')),
+                  DropdownMenuItem(
+                      value: DateFilter.today, child: Text('Hari Ini')),
+                  DropdownMenuItem(
+                      value: DateFilter.last7Days,
+                      child: Text('7 Hari Terakhir')),
+                  DropdownMenuItem(
+                      value: DateFilter.thisMonth, child: Text('Bulan Ini')),
                   DropdownMenuItem(value: DateFilter.all, child: Text('Semua')),
                 ],
               ),
@@ -195,7 +214,8 @@ class HistoryScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildTransactionCard(BuildContext context, WidgetRef ref, TransaksiData trx) {
+  Widget _buildTransactionCard(
+      BuildContext context, WidgetRef ref, TransaksiData trx) {
     final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -203,8 +223,10 @@ class HistoryScreen extends ConsumerWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
-          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-          child: Icon(Icons.receipt, color: Theme.of(context).colorScheme.primary),
+          backgroundColor:
+              Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+          child:
+              Icon(Icons.receipt, color: Theme.of(context).colorScheme.primary),
         ),
         title: Text(
           '#TRX-${trx.id.toString().padLeft(4, '0')}',
@@ -220,11 +242,15 @@ class HistoryScreen extends ConsumerWidget {
               children: [
                 Text(
                   CurrencyFormatter.formatRupiah(trx.totalHarga),
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 16),
                 ),
                 const Text(
                   'Selesai',
-                  style: TextStyle(color: Colors.green, fontSize: 12, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                      color: Colors.green,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold),
                 ),
               ],
             ),
@@ -245,7 +271,8 @@ class HistoryScreen extends ConsumerWidget {
     );
   }
 
-  void _konfirmasiHapus(BuildContext context, WidgetRef ref, TransaksiData trx) {
+  void _konfirmasiHapus(
+      BuildContext context, WidgetRef ref, TransaksiData trx) {
     final trxId = '#TRX-${trx.id.toString().padLeft(4, '0')}';
     DialogHelper.showDeleteConfirm(
       context: context,
@@ -266,7 +293,8 @@ class HistoryScreen extends ConsumerWidget {
     );
   }
 
-  void _showTransactionDetail(BuildContext context, WidgetRef ref, TransaksiData trx) {
+  void _showTransactionDetail(
+      BuildContext context, WidgetRef ref, TransaksiData trx) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -289,12 +317,14 @@ class HistoryScreen extends ConsumerWidget {
                 }
 
                 if (snapshot.hasError) {
-                  return const Center(child: Text('Gagal memuat detail transaksi'));
+                  return const Center(
+                      child: Text('Gagal memuat detail transaksi'));
                 }
 
                 final details = snapshot.data ?? [];
-                
-                return _buildDetailSheet(context, ref, trx, details, scrollController);
+
+                return _buildDetailSheet(
+                    context, ref, trx, details, scrollController);
               },
             );
           },
@@ -303,9 +333,14 @@ class HistoryScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildDetailSheet(BuildContext context, WidgetRef ref, TransaksiData trx, List<DetailTransaksiWithBarang> details, ScrollController scrollController) {
+  Widget _buildDetailSheet(
+      BuildContext context,
+      WidgetRef ref,
+      TransaksiData trx,
+      List<DetailTransaksiWithBarang> details,
+      ScrollController scrollController) {
     final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
-    
+
     return Container(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -354,13 +389,18 @@ class HistoryScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              item.barang.nama,
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                              item.nama,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               '${item.detail.kuantitas} x ${CurrencyFormatter.formatRupiah(item.detail.hargaSatuan)}',
-                              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
+                              style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                  fontSize: 13),
                             ),
                           ],
                         ),
@@ -389,7 +429,10 @@ class HistoryScreen extends ConsumerWidget {
               ),
               Text(
                 CurrencyFormatter.formatRupiah(trx.totalHarga),
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.primary),
               ),
             ],
           ),
@@ -403,35 +446,102 @@ class HistoryScreen extends ConsumerWidget {
                     _konfirmasiHapus(context, ref, trx);
                   },
                   icon: const Icon(Icons.delete_outline, color: Colors.red),
-                  label: const Text('Hapus', style: TextStyle(color: Colors.red)),
+                  label:
+                      const Text('Hapus', style: TextStyle(color: Colors.red)),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     side: const BorderSide(color: Colors.red),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 flex: 2,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Simulasi Cetak Struk Berhasil')),
-                    );
-                  },
-                  icon: const Icon(Icons.print),
-                  label: const Text('Cetak Struk'),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
+                child: _ReprintReceiptButton(transactionId: trx.id),
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Tombol cetak ulang struk dari snapshot transaksi di riwayat.
+class _ReprintReceiptButton extends ConsumerStatefulWidget {
+  const _ReprintReceiptButton({required this.transactionId});
+
+  final int transactionId;
+
+  @override
+  ConsumerState<_ReprintReceiptButton> createState() =>
+      _ReprintReceiptButtonState();
+}
+
+class _ReprintReceiptButtonState extends ConsumerState<_ReprintReceiptButton> {
+  bool _printing = false;
+
+  Future<void> _print() async {
+    if (_printing) return;
+    setState(() => _printing = true);
+
+    final messenger = ScaffoldMessenger.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final service = ref.read(receiptPrintServiceProvider);
+    final printerNotifier = ref.read(printerSettingsNotifierProvider.notifier);
+    final storeNotifier = ref.read(storeSettingsNotifierProvider.notifier);
+
+    String message;
+    bool failed = false;
+    try {
+      final printer = await printerNotifier.ensureLoaded();
+      final store = await storeNotifier.ensureLoaded();
+      await service.printTransaction(
+        transactionId: widget.transactionId,
+        printer: printer,
+        store: store,
+      );
+      message = 'Struk berhasil dicetak.';
+    } on PrinterException catch (e) {
+      failed = true;
+      message = e.message;
+    } catch (e) {
+      failed = true;
+      message = 'Gagal mencetak struk: $e';
+    }
+
+    if (!mounted) return;
+    setState(() => _printing = false);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: failed ? scheme.error : null,
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Mulai muat preferensi lebih awal dan tahan provider selama tombol hidup.
+    ref.watch(printerSettingsNotifierProvider);
+    ref.watch(storeSettingsNotifierProvider);
+    return ElevatedButton.icon(
+      onPressed: _printing ? null : _print,
+      icon: _printing
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.print),
+      label: const Text('Cetak Struk'),
+      style: ElevatedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
