@@ -10,6 +10,7 @@ Aplikasi Point of Sale (POS) mobile berbasis Flutter dengan pendekatan *offline-
 - **Manajemen Inventaris**: Pengelolaan katalog produk, stok minimal, kelola stok, manajemen kategori, serta impor data via file Excel.
 - **Sinkronisasi Google Sheets (2-Way Sync)**: Sinkronisasi 2-arah produk (PUSH & PULL) antara database SQLite lokal dan Google Spreadsheet secara gratis tanpa biaya cloud.
 - **Riwayat Transaksi**: Pencatatan riwayat transaksi lengkap, rincian produk, dan opsi pembatalan/refund transaksi.
+- **Printer Struk Thermal (Bluetooth & USB)**: Cetak struk ESC/POS via Bluetooth Classic (SPP) atau USB OTG, mendukung kertas 58mm/80mm, cetak otomatis setelah checkout, cetak manual dari dialog sukses, cetak ulang dari riwayat, dan tes cetak.
 - **Profil & Pengaturan**: Pengelolaan profil toko, preferensi sistem (tema terang/gelap, mode tata letak), serta konfigurasi sinkronisasi cloud.
 
 ---
@@ -21,6 +22,7 @@ Aplikasi Point of Sale (POS) mobile berbasis Flutter dengan pendekatan *offline-
 - **Database Lokal**: Drift & SQLite3 (Offline-First)
 - **Navigasi**: GoRouter
 - **Cloud Sync**: Google Apps Script Web App API (JSON over HTTP)
+- **Printer Thermal**: `print_bluetooth_thermal` (Bluetooth Classic/SPP ESC/POS) & MethodChannel native Android untuk USB OTG (`UsbManager`)
 
 ---
 
@@ -156,6 +158,30 @@ function doPost(e) {
 1. Di aplikasi Kasir, buka **Profil / Pengaturan** $\rightarrow$ **Sistem & Tampilan** $\rightarrow$ **Sinkronisasi Google Sheets**.
 2. Tempel URL Web App pada kolom input, lalu tekan **Simpan & Sinkronkan Sekarang**.
 3. Di layar **Inventaris**, gunakan ikon hijau **Sync** di AppBar untuk melakukan sinkronisasi cepat 1-klik kapan saja.
+
+---
+
+## Panduan Setup Printer Struk Thermal
+
+Aplikasi mendukung printer struk ESC/POS 58mm (32 karakter/baris, 384 dots — misalnya Eppos EP58M/RPP02) dan 80mm (48 karakter/baris) melalui **Bluetooth Classic (SPP)** atau **USB OTG**.
+
+### 1. Printer Bluetooth (Bluetooth Classic / SPP)
+1. Nyalakan printer dan pasangkan (*pair*) perangkat lewat **Pengaturan Bluetooth** HP.
+2. Saat pertama kali mencari/mencetak, izinkan izin **Perangkat di sekitar / Bluetooth** (`BLUETOOTH_CONNECT` dan `BLUETOOTH_SCAN` untuk Android 12+; izin lokasi versi lama untuk Android 11 ke bawah).
+3. Di aplikasi, buka **Profil** $\rightarrow$ **Operasional** $\rightarrow$ **Printer Struk**.
+4. Tekan **Cari Printer Bluetooth**, lalu pilih printer yang terdeteksi.
+5. Tekan **Tes Cetak** untuk memastikan koneksi dan hasil cetak berfungsi.
+
+### 2. Printer USB OTG
+1. Sambungkan printer ke HP menggunakan kabel USB OTG.
+2. Di **Pengaturan Printer**, tekan **Cari Printer USB**, lalu pilih printer.
+3. Saat cetak pertama, izinkan permintaan akses USB dari sistem Android.
+
+### 3. Cetak Struk
+- Aktifkan **Cetak Struk Otomatis** di **Profil** $\rightarrow$ **Operasional** agar struk langsung dicetak setelah pembayaran berhasil.
+- Struk juga dapat dicetak manual lewat tombol **Cetak Struk** pada dialog transaksi sukses, atau dicetak ulang dari **Riwayat** transaksi.
+- Struk dibentuk dari snapshot transaksi tersimpan, sehingga cetak ulang tetap sesuai data asli meskipun produk sudah diubah/dihapus.
+- Format ESC/POS diawali inisialisasi `ESC @`, teks di-wrap sesuai lebar kertas, diakhiri feed 4 baris (tanpa perintah potong kertas).
 
 ---
 
