@@ -73,6 +73,7 @@ class CartBottomSheet extends ConsumerStatefulWidget {
     }
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
@@ -816,9 +817,9 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                 key: const ValueKey('checkoutPaymentScroll'),
                 padding: EdgeInsets.fromLTRB(
                   dense ? _kDenseHorizontalInset : _kHorizontalInset,
-                  dense ? 6 : (compact ? 8 : 16),
+                  dense ? 6 : (compact ? 8 : 12),
                   dense ? _kDenseHorizontalInset : _kHorizontalInset,
-                  dense ? 4 : (compact ? 6 : 12),
+                  dense ? 4 : (compact ? 6 : 8),
                 ),
                 child: _buildPaymentDetails(
                   context: context,
@@ -834,9 +835,9 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             Padding(
               padding: EdgeInsets.fromLTRB(
                 dense ? _kDenseHorizontalInset : _kHorizontalInset,
-                dense ? 4 : (compact ? 6 : 12),
+                dense ? 4 : (compact ? 6 : 8),
                 dense ? _kDenseHorizontalInset : _kHorizontalInset,
-                dense ? 6 : (compact ? 8 : 20),
+                dense ? 6 : (compact ? 8 : 16),
               ),
               child: confirmButton,
             ),
@@ -1016,7 +1017,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             width: double.infinity,
             child: paymentToggle,
           ),
-        SizedBox(height: dense ? 6 : (compact ? 8 : 16)),
+        SizedBox(height: dense ? 6 : (compact ? 8 : 12)),
 
         // INPUT NOMINAL & KEMBALIAN (Hanya Tampil Jika Tunai)
         if (_metodePembayaran == MetodePembayaran.tunai) ...[

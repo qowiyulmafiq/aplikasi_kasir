@@ -171,3 +171,49 @@ class ProductGridCard extends StatelessWidget {
     );
   }
 }
+
+/// High-contrast quantity badge for in-cart product cards.
+/// Uses `primary` + `onPrimary` with a `surface` ring and subtle shadow so
+/// counts remain crisp over bright product photos in both light and dark modes.
+class ProductQtyBadge extends StatelessWidget {
+  final int quantity;
+  final bool dense;
+
+  const ProductQtyBadge({
+    super.key,
+    required this.quantity,
+    this.dense = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: dense ? 6 : 8,
+        vertical: dense ? 2 : 3,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.primary,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.surface, width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.22),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Text(
+        '$quantity',
+        style: TextStyle(
+          color: scheme.onPrimary,
+          fontSize: dense ? 10 : 12,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}

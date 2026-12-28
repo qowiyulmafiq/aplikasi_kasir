@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/layout/cashier_breakpoints.dart';
 import '../../providers/system_settings_provider.dart';
 import '../../widgets/section_header.dart';
 
@@ -18,9 +19,14 @@ class SystemSettingsScreen extends ConsumerWidget {
         title: const Text('Sistem & Tampilan'),
         elevation: 0,
       ),
-      body: ListView(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
-        children: [
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kMaxFormWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
           // TEMA APLIKASI
           const SectionHeader(title: 'Tema Aplikasi'),
           Card(
@@ -84,17 +90,23 @@ class SystemSettingsScreen extends ConsumerWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Gaya Tata Letak',
-                              style: TextStyle(fontSize: 16)),
-                          const SizedBox(height: 2),
-                          Text('Ubah cara barang ditampilkan',
-                              style:
-                                  TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                        ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Gaya Tata Letak',
+                                style: TextStyle(fontSize: 16)),
+                            const SizedBox(height: 2),
+                            Text('Ubah cara barang ditampilkan',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant)),
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       SegmentedButton<String>(
                         segments: const [
                           ButtonSegment(
@@ -235,8 +247,11 @@ class SystemSettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 40),
-        ],
-      ),
-    );
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
   }
 }

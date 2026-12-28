@@ -12,6 +12,7 @@ import '../../widgets/app_choice_chip.dart';
 import '../../widgets/product_grid_card.dart';
 import '../../widgets/product_image_widget.dart';
 import '../cashier/cashier_screen.dart';
+import '../cashier/widgets/cashier_order_pane.dart';
 import 'widgets/cart_bottom_sheet.dart';
 
 import '../../providers/category_provider.dart';
@@ -107,43 +108,19 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
     final kategoriOptions = ref.watch(categoryNamesProvider);
 
+    final screenSize = MediaQuery.sizeOf(context);
+    final isTabletSplit = screenSize.width >= kNavigationRailBreakpoint;
+
     _maybeSuggestCashierMode(systemSettings);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Kasir',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        elevation: 0,
-        actions: [
-          IconButton(
-            onPressed: () {
-              ref
-                  .read(systemSettingsNotifierProvider.notifier)
-                  .updateSettings(cashierMode: !systemSettings.cashierMode);
-            },
-            icon: Icon(
-              systemSettings.cashierMode
-                  ? Icons.close_fullscreen
-                  : Icons.point_of_sale,
-            ),
-            tooltip:
-                systemSettings.cashierMode ? 'Keluar Mode Kasir' : 'Mode Kasir',
-          ),
-          IconButton(
-            onPressed: () => _showCartBottomSheet(context),
-            icon: Badge(
-              label: Text('$totalItemsInCart'),
-              isLabelVisible: totalItemsInCart > 0,
-              child: const Icon(Icons.shopping_cart_outlined),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Column(
-        children: [
+    void toggleCashierMode() {
+      ref
+          .read(systemSettingsNotifierProvider.notifier)
+          .updateSettings(cashierMode: !systemSettings.cashierMode);
+    }
+
+    final catalogColumn = Column(
+      children: [
           // AREA SEARCH BAR & FILTER BUTTON
           Padding(
             padding:
@@ -251,7 +228,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   );
                 }
 
-                if (systemSettings.posLayoutMode == 'list') {
+                if (!isTabletSplit && systemSettings.posLayoutMode == 'list') {
                   return ListView.separated(
                     padding: const EdgeInsets.all(16.0),
                     itemCount: daftarBarang.length,
@@ -347,32 +324,20 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                     ),
                                     const SizedBox(height: 8),
                                     if (quantityInCart > 0)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                          borderRadius:
-                                              BorderRadius.circular(12),
-                                        ),
-                                        child: Text(
-                                          '$quantityInCart',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 12,
+                                      ProductQtyBadge(quantity: quantityInCart)
+                                    else
+                                      SizedBox(
+                                        width: 48,
+                                        height: 48,
+                                        child: Center(
+                                          child: Icon(
+                                            Icons.add_shopping_cart,
+                                            size: 20,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
                                           ),
                                         ),
-                                      )
-                                    else
-                                      Icon(
-                                        Icons.add_shopping_cart,
-                                        size: 18,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
                                       ),
                                   ],
                                 ),
@@ -410,22 +375,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         color: Theme.of(context).colorScheme.primary,
                       ),
                       topRightOverlay: quantityInCart > 0
-                          ? Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                '$quantityInCart',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            )
+                          ? ProductQtyBadge(quantity: quantityInCart)
                           : null,
                     );
                   },
@@ -434,8 +384,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             ),
           ),
 
-          // PERSISTENT BOTTOM CART BAR (Jika keranjang berisi item)
-          if (cart.isNotEmpty)
+          // PERSISTENT BOTTOM CART BAR (Hanya untuk tampilan non-split / ponsel)
+          if (!isTabletSplit && cart.isNotEmpty)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
@@ -503,7 +453,73 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               ),
             ),
         ],
+      );
+
+    final focusIcon = systemSettings.cashierMode
+        ? Icons.close_fullscreen
+        : Icons.open_in_full;
+    final focusTooltip = systemSettings.cashierMode
+        ? 'Keluar Mode Fokus'
+        : 'Buka Mode Kasir (Layar Penuh)';
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Kasir',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        elevation: 0,
+        actions: [
+          if (isTabletSplit)
+            Tooltip(
+              message: focusTooltip,
+              child: TextButton.icon(
+                onPressed: toggleCashierMode,
+                icon: Icon(focusIcon, size: 18),
+                label: Text(
+                  systemSettings.cashierMode ? 'Keluar Fokus' : 'Mode Fokus',
+                ),
+              ),
+            )
+          else ...[
+            IconButton(
+              onPressed: toggleCashierMode,
+              icon: Icon(focusIcon),
+              tooltip: focusTooltip,
+            ),
+            IconButton(
+              onPressed: () => _showCartBottomSheet(context),
+              icon: Badge(
+                label: Text('$totalItemsInCart'),
+                isLabelVisible: totalItemsInCart > 0,
+                child: const Icon(Icons.shopping_cart_outlined),
+              ),
+            ),
+          ],
+          const SizedBox(width: 8),
+        ],
       ),
+      body: isTabletSplit
+          ? LayoutBuilder(
+              builder: (context, constraints) {
+                final orderWidth = (constraints.maxWidth * 0.35).clamp(
+                  CashierBreakpoints.orderPaneTabletMin,
+                  CashierBreakpoints.orderPaneTabletMax,
+                );
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: catalogColumn),
+                    const VerticalDivider(thickness: 1, width: 1),
+                    SizedBox(
+                      width: orderWidth,
+                      child: const CashierOrderPane(),
+                    ),
+                  ],
+                );
+              },
+            )
+          : catalogColumn,
     );
   }
 }

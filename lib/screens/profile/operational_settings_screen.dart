@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/layout/cashier_breakpoints.dart';
 import '../../providers/operational_settings_provider.dart';
 import '../../providers/printer_settings_provider.dart';
 import '../../services/printer/printer_device.dart';
@@ -53,9 +54,14 @@ class _OperationalSettingsScreenState
         title: const Text('Pengaturan Operasional'),
         elevation: 0,
       ),
-      body: ListView(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
-        children: [
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kMaxFormWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
           // 1. PAJAK TRANSAKSI
           const SectionHeader(title: 'Pajak & Biaya Transaksi'),
           Card(
@@ -272,8 +278,11 @@ class _OperationalSettingsScreenState
               ),
             ),
           ),
-        ],
-      ),
-    );
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
   }
 }

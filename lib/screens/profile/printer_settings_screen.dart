@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/layout/cashier_breakpoints.dart';
 import '../../providers/printer_service_provider.dart';
 import '../../providers/printer_settings_provider.dart';
 import '../../providers/store_settings_provider.dart';
@@ -162,15 +163,20 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
         title: const Text('Pengaturan Printer'),
         elevation: 0,
       ),
-      body: ListView(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
-        children: [
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kMaxFormWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
           const SectionHeader(title: 'Printer Terpilih'),
           _buildSelectedCard(selectedPrinter, scheme),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           const SectionHeader(title: 'Printer Bluetooth'),
           Card(
-            margin: const EdgeInsets.only(bottom: 16),
+            margin: const EdgeInsets.only(bottom: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),
@@ -280,9 +286,12 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
               ),
             ),
           ),
-        ],
-      ),
-    );
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
   }
 
   Widget _buildSelectedCard(PrinterDevice? selected, ColorScheme scheme) {

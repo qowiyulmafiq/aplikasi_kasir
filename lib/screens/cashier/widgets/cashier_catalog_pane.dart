@@ -213,8 +213,9 @@ class CashierCatalogPane extends ConsumerWidget {
                           showImage: showItemImage,
                           isSelected: qty > 0,
                           onTap: () => addBarangToCart(context, ref, barang),
-                          topRightOverlay:
-                              qty > 0 ? _CartQtyBadge(quantity: qty) : null,
+                          topRightOverlay: qty > 0
+                              ? ProductQtyBadge(quantity: qty)
+                              : null,
                         );
                       },
                     );
@@ -269,8 +270,9 @@ class CashierCatalogPane extends ConsumerWidget {
                           showImage: showItemImage,
                           isSelected: qty > 0,
                           onTap: () => addBarangToCart(context, ref, barang),
-                          topRightOverlay:
-                              qty > 0 ? _CartQtyBadge(quantity: qty) : null,
+                          topRightOverlay: qty > 0
+                              ? ProductQtyBadge(quantity: qty)
+                              : null,
                         );
                       }
                       return _CashierHorizontalProductCard(
@@ -410,37 +412,10 @@ class _CashierHorizontalProductCard extends StatelessWidget {
               // IgnorePointer its text would win the hit test and swallow the
               // tap in the card's top-right corner.
               child: IgnorePointer(
-                child: _CartQtyBadge(quantity: quantityInCart),
+                child: ProductQtyBadge(quantity: quantityInCart, dense: dense),
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _CartQtyBadge extends StatelessWidget {
-  final int quantity;
-
-  const _CartQtyBadge({required this.quantity});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-      decoration: BoxDecoration(
-        color: scheme.primary,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        '$quantity',
-        style: TextStyle(
-          color: scheme.onPrimary,
-          fontSize: 9,
-          fontWeight: FontWeight.bold,
-        ),
       ),
     );
   }

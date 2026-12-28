@@ -1,16 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/layout/cashier_breakpoints.dart';
 import '../providers/google_sheets_provider.dart';
 import '../services/google_sheets_service.dart';
 import 'custom_text_field.dart';
 
 class GoogleSheetsSyncDialog extends ConsumerStatefulWidget {
-  const GoogleSheetsSyncDialog({super.key});
+  final bool isDialog;
+
+  const GoogleSheetsSyncDialog({super.key, this.isDialog = false});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet(
+    final size = MediaQuery.sizeOf(context);
+    if (size.width >= kTabletBreakpoint) {
+      return showDialog<void>(
+        context: context,
+        useRootNavigator: true,
+        barrierDismissible: true,
+        builder: (context) => Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.all(24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 500,
+              maxHeight: size.height * 0.85,
+            ),
+            child: const GoogleSheetsSyncDialog(isDialog: true),
+          ),
+        ),
+      );
+    }
+
+    return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => const GoogleSheetsSyncDialog(),
@@ -77,12 +105,15 @@ class _GoogleSheetsSyncDialogState
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final syncState = ref.watch(googleSheetsSyncProvider);
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final isDialog = widget.isDialog;
+    final bottomInset = isDialog ? 0.0 : MediaQuery.of(context).viewInsets.bottom;
 
     return Container(
       decoration: BoxDecoration(
         color: colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: isDialog
+            ? BorderRadius.circular(20)
+            : const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottomInset),
       child: SingleChildScrollView(
@@ -90,18 +121,20 @@ class _GoogleSheetsSyncDialogState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Drag handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
+            if (!isDialog) ...[
+              // Drag handle
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colorScheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
+            ],
 
             // Header Row
             Row(
@@ -134,6 +167,12 @@ class _GoogleSheetsSyncDialogState
                     ],
                   ),
                 ),
+                if (isDialog)
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 20),
+                    tooltip: 'Tutup',
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
               ],
             ),
             const SizedBox(height: 16),
@@ -156,10 +195,12 @@ class _GoogleSheetsSyncDialogState
                         Icon(Icons.info_outline,
                             size: 20, color: colorScheme.primary),
                         const SizedBox(width: 8),
-                        const Text(
-                          'Panduan Setup (Hanya 1x Saja):',
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 13),
+                        const Expanded(
+                          child: Text(
+                            'Panduan Setup (Hanya 1x Saja):',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
                         ),
                       ],
                     ),
