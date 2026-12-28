@@ -17,7 +17,7 @@ class PosApp extends ConsumerWidget {
     final settings = ref.watch(systemSettingsNotifierProvider);
 
     return MaterialApp.router(
-      title: 'POS Mobile',
+      title: 'Kasir Kulo',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,

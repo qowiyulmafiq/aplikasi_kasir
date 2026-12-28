@@ -54,5 +54,15 @@ dev_dependencies:
   custom_lint: ^0.6.2
   riverpod_lint: ^2.3.2
 
+  # App Launcher Icon Generator
+  flutter_launcher_icons: ^0.14.3
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/app_icon.jpeg"
+  adaptive_icon_background: "#12263A"
+  adaptive_icon_foreground: "assets/icon/app_icon.jpeg"
+
 flutter:
   uses-material-design: true
