@@ -90,6 +90,9 @@ class CartBottomSheet extends ConsumerStatefulWidget {
 enum MetodePembayaran { tunai, qris }
 
 class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
+  static const double _kHorizontalInset = 20;
+  static const double _kDenseHorizontalInset = 12;
+
   final TextEditingController _bayarController = TextEditingController();
   final FocusNode _bayarFocusNode = FocusNode();
 
@@ -101,7 +104,18 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
   MetodePembayaran _metodePembayaran = MetodePembayaran.tunai;
 
   @override
+  void initState() {
+    super.initState();
+    _bayarFocusNode.addListener(_onBayarFocusChanged);
+  }
+
+  void _onBayarFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    _bayarFocusNode.removeListener(_onBayarFocusChanged);
     _bayarController.dispose();
     _bayarFocusNode.dispose();
     super.dispose();
@@ -275,7 +289,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                                       kembalian: kembalian,
                                       isKurang: isKurang,
                                       confirmButton: confirmButton,
-                                      compact: false,
+                                      compact: isShortLandscape,
                                       dense: isDense,
                                       keyboardOpen: keyboardOpen,
                                     ),
@@ -310,7 +324,12 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
 
     return SingleChildScrollView(
       key: const ValueKey('checkoutKeyboardScroll'),
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      padding: const EdgeInsets.fromLTRB(
+        _kHorizontalInset,
+        12,
+        _kHorizontalInset,
+        16,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -372,6 +391,8 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
   /// The controller and focus node live in `State`; the global key lets the
   /// element move between layouts without losing focus or typed text.
   Widget _buildCashField({bool compact = false}) {
+    final showPrefix =
+        _bayarFocusNode.hasFocus || _bayarController.text.isNotEmpty;
     return CustomTextField(
       key: _bayarFieldKey,
       label: compact ? null : 'Uang Dibayar Pelanggan',
@@ -381,7 +402,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       textInputAction: TextInputAction.done,
       onSubmitted: (_) => _finishCashEntry(),
       hintText: compact ? 'Uang dibayar' : '0',
-      prefixText: 'Rp ',
+      prefixText: showPrefix ? 'Rp ' : null,
       inputFormatters: [
         FilteringTextInputFormatter.digitsOnly,
         const _ThousandsSeparatorInputFormatter(),
@@ -423,10 +444,27 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     // clear action stays as an icon with a tooltip so nothing overflows.
     final showClearLabel = !dense && width >= 560;
 
+    // Trailing IconButton (close or icon-only clear) has ~10dp built-in visual
+    // padding around its glyph, so inset the right edge by 10dp to align the
+    // visible icon flush with the 20dp horizontal grid.
+    final trailingIsIconButton = isDialog || !showClearLabel;
+    final rightInset =
+        trailingIsIconButton ? _kHorizontalInset - 10 : _kHorizontalInset;
+
     return Padding(
       padding: dense
-          ? const EdgeInsets.fromLTRB(12, 2, 2, 2)
-          : const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          ? const EdgeInsets.fromLTRB(
+              _kDenseHorizontalInset,
+              2,
+              _kDenseHorizontalInset,
+              2,
+            )
+          : EdgeInsets.fromLTRB(
+              _kHorizontalInset,
+              12,
+              rightInset,
+              10,
+            ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -607,7 +645,10 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
 
     return ListView.separated(
       key: const ValueKey('cartItemList'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: _kHorizontalInset,
+        vertical: 4,
+      ),
       itemCount: cart.length,
       separatorBuilder: (context, index) => const Divider(height: 1),
       itemBuilder: (context, index) {
@@ -615,7 +656,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
         return Container(
           key: ValueKey('cartItemRow_$index'),
           constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             children: [
               Expanded(
@@ -774,10 +815,10 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
               child: SingleChildScrollView(
                 key: const ValueKey('checkoutPaymentScroll'),
                 padding: EdgeInsets.fromLTRB(
-                  dense ? 12 : 16,
-                  dense ? 6 : 12,
-                  dense ? 12 : 16,
-                  dense ? 4 : 8,
+                  dense ? _kDenseHorizontalInset : _kHorizontalInset,
+                  dense ? 6 : (compact ? 8 : 16),
+                  dense ? _kDenseHorizontalInset : _kHorizontalInset,
+                  dense ? 4 : (compact ? 6 : 12),
                 ),
                 child: _buildPaymentDetails(
                   context: context,
@@ -792,10 +833,10 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(
-                dense ? 12 : 16,
-                dense ? 2 : 6,
-                dense ? 12 : 16,
-                dense ? 2 : 8,
+                dense ? _kDenseHorizontalInset : _kHorizontalInset,
+                dense ? 4 : (compact ? 6 : 12),
+                dense ? _kDenseHorizontalInset : _kHorizontalInset,
+                dense ? 6 : (compact ? 8 : 20),
               ),
               child: confirmButton,
             ),
@@ -830,7 +871,12 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       // Very short sheet (keyboard open in landscape): one compact line.
       return Padding(
         key: const ValueKey('pinnedTotal'),
-        padding: const EdgeInsets.fromLTRB(12, 2, 12, 2),
+        padding: const EdgeInsets.fromLTRB(
+          _kDenseHorizontalInset,
+          2,
+          _kDenseHorizontalInset,
+          2,
+        ),
         child: Row(
           children: [
             Text(
@@ -856,7 +902,12 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
 
     return Padding(
       key: const ValueKey('pinnedTotal'),
-      padding: EdgeInsets.fromLTRB(16, compact ? 6 : 10, 16, compact ? 6 : 10),
+      padding: EdgeInsets.fromLTRB(
+        _kHorizontalInset,
+        compact ? 8 : 12,
+        _kHorizontalInset,
+        compact ? 8 : 12,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -908,62 +959,70 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
   }) {
     final scheme = Theme.of(context).colorScheme;
 
+    final paymentToggle = SegmentedButton<MetodePembayaran>(
+      segments: compact
+          ? const [
+              ButtonSegment(
+                value: MetodePembayaran.tunai,
+                label: Text('Tunai'),
+              ),
+              ButtonSegment(
+                value: MetodePembayaran.qris,
+                label: Text('QRIS'),
+              ),
+            ]
+          : const [
+              ButtonSegment(
+                value: MetodePembayaran.tunai,
+                label: Text('Tunai (Cash)'),
+                icon: Icon(Icons.payments_outlined),
+              ),
+              ButtonSegment(
+                value: MetodePembayaran.qris,
+                label: Text('QRIS / Transfer'),
+                icon: Icon(Icons.qr_code_2),
+              ),
+            ],
+      selected: {_metodePembayaran},
+      onSelectionChanged: (Set<MetodePembayaran> newSelection) {
+        setState(() {
+          _metodePembayaran = newSelection.first;
+          // Bersihkan input tunai jika pindah ke QRIS
+          if (_metodePembayaran == MetodePembayaran.qris) {
+            _bayarController.clear();
+            FocusScope.of(context).unfocus(); // Tutup keyboard
+          }
+        });
+      },
+      style: SegmentedButton.styleFrom(
+        visualDensity: compact ? VisualDensity.compact : null,
+        backgroundColor: scheme.surfaceContainerHighest,
+        selectedForegroundColor: scheme.onPrimary,
+        selectedBackgroundColor: scheme.primary,
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // PILIHAN METODE PEMBAYARAN
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: SegmentedButton<MetodePembayaran>(
-            segments: compact
-                ? const [
-                    ButtonSegment(
-                      value: MetodePembayaran.tunai,
-                      label: Text('Tunai'),
-                    ),
-                    ButtonSegment(
-                      value: MetodePembayaran.qris,
-                      label: Text('QRIS'),
-                    ),
-                  ]
-                : const [
-                    ButtonSegment(
-                      value: MetodePembayaran.tunai,
-                      label: Text('Tunai (Cash)'),
-                      icon: Icon(Icons.payments_outlined),
-                    ),
-                    ButtonSegment(
-                      value: MetodePembayaran.qris,
-                      label: Text('QRIS / Transfer'),
-                      icon: Icon(Icons.qr_code_2),
-                    ),
-                  ],
-            selected: {_metodePembayaran},
-            onSelectionChanged: (Set<MetodePembayaran> newSelection) {
-              setState(() {
-                _metodePembayaran = newSelection.first;
-                // Bersihkan input tunai jika pindah ke QRIS
-                if (_metodePembayaran == MetodePembayaran.qris) {
-                  _bayarController.clear();
-                  FocusScope.of(context).unfocus(); // Tutup keyboard
-                }
-              });
-            },
-            style: SegmentedButton.styleFrom(
-              visualDensity: compact ? VisualDensity.compact : null,
-              backgroundColor: scheme.surfaceContainerHighest,
-              selectedForegroundColor: scheme.onPrimary,
-              selectedBackgroundColor: scheme.primary,
-            ),
+        if (compact)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: paymentToggle,
+          )
+        else
+          SizedBox(
+            width: double.infinity,
+            child: paymentToggle,
           ),
-        ),
-        SizedBox(height: dense ? 6 : 10),
+        SizedBox(height: dense ? 6 : (compact ? 8 : 16)),
 
         // INPUT NOMINAL & KEMBALIAN (Hanya Tampil Jika Tunai)
         if (_metodePembayaran == MetodePembayaran.tunai) ...[
           _buildCashField(),
           if (showQuickAmounts) ...[
-            const SizedBox(height: 8),
+            SizedBox(height: compact ? 8 : 12),
             // Equal-width chips: never clipped, never off-screen.
             Row(
               children: [
@@ -973,19 +1032,19 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                   highlighted: true,
                   onTap: () => _setBayarValue(grandTotal),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 _quickAmountChip(
                   context,
                   label: '20rb',
                   onTap: () => _setBayarValue(20000),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 _quickAmountChip(
                   context,
                   label: '50rb',
                   onTap: () => _setBayarValue(50000),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 _quickAmountChip(
                   context,
                   label: '100rb',
@@ -995,7 +1054,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             ),
           ],
           if (_bayarController.text.isNotEmpty) ...[
-            SizedBox(height: dense ? 6 : 10),
+            SizedBox(height: dense ? 6 : 12),
             // KEMBALIAN ATAU PERINGATAN KURANG
             Container(
               width: double.infinity,

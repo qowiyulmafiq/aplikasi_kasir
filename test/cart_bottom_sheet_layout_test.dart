@@ -494,4 +494,36 @@ void main() {
     expect(find.byType(CartBottomSheet), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('sections share 20dp horizontal grid and CTA has bottom breathing room',
+      (tester) async {
+    await _openSheet(
+      tester,
+      const Size(1280, 800),
+      itemCount: 2,
+      brightness: Brightness.light,
+    );
+
+    final sheetRect = tester.getRect(find.byType(CartBottomSheet));
+    final itemRowRect =
+        tester.getRect(find.byKey(const ValueKey('cartItemRow_0')));
+    final totalLabelRect = tester.getRect(find.text('Total Pembayaran'));
+    final toggleRect =
+        tester.getRect(find.byType(SegmentedButton<MetodePembayaran>));
+    final cashFieldRect = tester.getRect(find.byType(TextFormField));
+    final confirmRect = tester
+        .getRect(find.widgetWithText(ElevatedButton, 'Selesaikan Transaksi'));
+
+    expect(itemRowRect.left - sheetRect.left, closeTo(20, 0.5));
+    expect(sheetRect.right - itemRowRect.right, closeTo(20, 0.5));
+    expect(totalLabelRect.left - sheetRect.left, closeTo(20, 0.5));
+    expect(toggleRect.left - sheetRect.left, closeTo(20, 0.5));
+    expect(sheetRect.right - toggleRect.right, closeTo(20, 0.5));
+    expect(cashFieldRect.left - sheetRect.left, closeTo(20, 0.5));
+    expect(sheetRect.right - cashFieldRect.right, closeTo(20, 0.5));
+    expect(confirmRect.left - sheetRect.left, closeTo(20, 0.5));
+    expect(sheetRect.right - confirmRect.right, closeTo(20, 0.5));
+    expect(sheetRect.bottom - confirmRect.bottom, greaterThanOrEqualTo(16));
+    expect(tester.takeException(), isNull);
+  });
 }
