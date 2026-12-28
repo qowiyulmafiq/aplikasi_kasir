@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/database/app_database.dart';
 import '../providers/operational_settings_provider.dart';
+import 'product_grid_card.dart';
 import 'product_image_widget.dart';
 import '../utils/currency_formatter.dart';
 
@@ -88,88 +89,13 @@ class InventoryItemCard extends ConsumerWidget {
       );
     }
 
-    return Card(
-      elevation: 1,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (showImage)
-              Expanded(
-                flex: 3,
-                child: Stack(
-                  children: [
-                    ProductImageWidget(
-                      imagePath: barang.gambarPath,
-                      namaBarang: barang.nama,
-                      width: double.infinity,
-                      height: double.infinity,
-                      fit: BoxFit.cover,
-                    ),
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: _buildStockBadge(context, ref, barang),
-                    ),
-                  ],
-                ),
-              ),
-            Expanded(
-              flex: showImage ? 2 : 5,
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      barang.nama,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 14),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            barang.kategori,
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (!showImage)
-                          _buildStockBadge(context, ref, barang),
-                      ],
-                    ),
-                    const Spacer(),
-                    Text(
-                      CurrencyFormatter.formatRupiah(barang.harga),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 14,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    final stockBadge = _buildStockBadge(context, ref, barang);
+    return ProductGridCard(
+      barang: barang,
+      onTap: onTap,
+      showImage: showImage,
+      topLeftOverlay: showImage ? stockBadge : null,
+      categoryTrailing: !showImage ? stockBadge : null,
     );
   }
 

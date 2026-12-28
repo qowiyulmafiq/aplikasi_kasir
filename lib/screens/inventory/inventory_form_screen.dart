@@ -162,9 +162,14 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20.0),
-          children: [
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
             Center(
               child: Stack(
                 alignment: Alignment.topRight,
@@ -390,7 +395,10 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
                 ),
               ),
             ],
-          ],
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

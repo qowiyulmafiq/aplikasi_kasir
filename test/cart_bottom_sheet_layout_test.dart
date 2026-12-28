@@ -120,6 +120,7 @@ void main() {
               // Compact keyboard mode kicks in only when the keyboard leaves
               // less than ~480dp of usable height.
               final keyboardMode = keyboard && size.height - inset < 480;
+              final isDialog = size.width >= CartBottomSheet.dialogBreakpoint;
               final grandTotal = await _openSheet(
                 tester,
                 size,
@@ -138,6 +139,33 @@ void main() {
                   tester.getSize(find.byType(CartBottomSheet)).height;
               expect(sheetHeight, lessThanOrEqualTo(size.height * 0.9 + 1));
 
+              expect(find.byType(Dialog),
+                  isDialog ? findsOneWidget : findsNothing);
+              expect(find.byType(BottomSheet),
+                  isDialog ? findsNothing : findsOneWidget);
+              expect(
+                find.byKey(const ValueKey('checkoutDialogClose')),
+                isDialog && !keyboardMode ? findsOneWidget : findsNothing,
+              );
+              if (isDialog) {
+                expect(
+                  sheetRect.width,
+                  lessThanOrEqualTo(CartBottomSheet.dialogMaxWidth + 0.1),
+                );
+                expect(
+                  sheetHeight,
+                  lessThanOrEqualTo(
+                    size.height * CartBottomSheet.dialogHeightFactor + 1,
+                  ),
+                );
+                // Dialog is centered horizontally.
+                expect(sheetRect.center.dx, closeTo(size.width / 2, 1));
+              } else {
+                expect(sheetRect.width, closeTo(size.width, 0.1));
+                // Phone bottom sheet keeps the full-width sheet chrome.
+                expect(sheetRect.bottom, closeTo(size.height, 0.1));
+              }
+
               final keyboardInset =
                   keyboard ? tester.view.viewInsets.bottom : 0.0;
               final keyboardTop = size.height - keyboardInset;
@@ -146,8 +174,8 @@ void main() {
                 // Compact keyboard mode: total + cash field + live change.
                 expect(find.text('$itemCount jenis · $itemCount pcs'),
                     findsNothing);
-                expect(find.byKey(const ValueKey('cartItemList')),
-                    findsNothing);
+                expect(
+                    find.byKey(const ValueKey('cartItemList')), findsNothing);
                 expect(find.text('Selesaikan Transaksi'), findsNothing);
                 expect(
                   find.byKey(const ValueKey('keyboardModeTotal')),
@@ -183,14 +211,29 @@ void main() {
                 );
 
                 // Count chip + clear action form a group in the top-right.
-                final countRect = tester
-                    .getRect(find.byKey(const ValueKey('itemCountChip')));
+                final countRect =
+                    tester.getRect(find.byKey(const ValueKey('itemCountChip')));
                 final clearRect = tester
                     .getRect(find.byKey(const ValueKey('clearCartAction')));
-                expect(clearRect.right,
-                    greaterThanOrEqualTo(sheetRect.right - 16));
+                if (isDialog) {
+                  // Dialog places the explicit close button at the far right.
+                  final closeRect = tester.getRect(
+                    find.byKey(const ValueKey('checkoutDialogClose')),
+                  );
+                  expect(closeRect.right,
+                      greaterThanOrEqualTo(sheetRect.right - 16));
+                  expect(
+                      clearRect.right, lessThanOrEqualTo(closeRect.left + 1));
+                } else {
+                  expect(clearRect.right,
+                      greaterThanOrEqualTo(sheetRect.right - 16));
+                }
                 expect(countRect.right, lessThanOrEqualTo(clearRect.left + 1));
-                expect(countRect.center.dx, greaterThan(sheetRect.center.dx));
+                if (isDialog) {
+                  expect(clearRect.center.dx, greaterThan(sheetRect.center.dx));
+                } else {
+                  expect(countRect.center.dx, greaterThan(sheetRect.center.dx));
+                }
                 expect(
                   countRect.bottom,
                   lessThan(sheetRect.top + sheetRect.height * 0.3),
@@ -250,10 +293,8 @@ void main() {
                     expect(rect.left, greaterThanOrEqualTo(sheetRect.left));
                     expect(rect.right, lessThanOrEqualTo(sheetRect.right));
                   }
-                  expect(
-                      widths.reduce((a, b) => a < b ? a : b),
-                      closeTo(
-                          widths.reduce((a, b) => a > b ? a : b), 0.5));
+                  expect(widths.reduce((a, b) => a < b ? a : b),
+                      closeTo(widths.reduce((a, b) => a > b ? a : b), 0.5));
                 }
 
                 // Card rows keep a >=56dp height and the list scrolls.
@@ -361,19 +402,96 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('250.000'), findsOneWidget);
 
-    await tester.drag(find.byKey(_paymentScroll), const Offset(0, -200));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('quickAmount_50rb')),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('quickAmount_50rb')));
     await tester.pumpAndSettle();
     expect(find.text('50.000'), findsOneWidget);
 
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('quickAmount_Uang pas')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('quickAmount_Uang pas')));
     await tester.pumpAndSettle();
     expect(
       find.text(CurrencyFormatter.formatRupiah(grandTotal, withSymbol: false)),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('599dp width keeps the phone bottom sheet', (tester) async {
+    await _openSheet(
+      tester,
+      const Size(599, 700),
+      itemCount: 3,
+      brightness: Brightness.light,
+    );
+
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.byKey(const ValueKey('checkoutDialogClose')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('600dp width opens the centered checkout dialog', (tester) async {
+    await _openSheet(
+      tester,
+      const Size(600, 700),
+      itemCount: 3,
+      brightness: Brightness.light,
+    );
+
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byKey(const ValueKey('checkoutDialogClose')), findsOneWidget);
+    final rect = tester.getRect(find.byType(CartBottomSheet));
+    expect(rect.width, lessThanOrEqualTo(CartBottomSheet.dialogMaxWidth + 0.1));
+    expect(rect.center.dx, closeTo(300, 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'wide dialog close button and barrier dismiss, confirm stays pinned',
+      (tester) async {
+    await _openSheet(
+      tester,
+      const Size(900, 700),
+      itemCount: 40,
+      brightness: Brightness.light,
+    );
+
+    expect(find.byType(Dialog), findsOneWidget);
+    final confirmBefore = tester.getRect(find.text('Selesaikan Transaksi'));
+    final totalBefore =
+        tester.getRect(find.byKey(const ValueKey('pinnedTotal')));
+
+    await tester.drag(
+        find.byKey(const ValueKey('cartItemList')), const Offset(0, -10000));
+    await tester.pumpAndSettle();
+    expect(find.text('Item 40'), findsOneWidget);
+    expect(tester.getRect(find.text('Selesaikan Transaksi')), confirmBefore);
+    expect(
+        tester.getRect(find.byKey(const ValueKey('pinnedTotal'))), totalBefore);
+
+    // Explicit header close button dismisses the dialog.
+    await tester.tap(find.byKey(const ValueKey('checkoutDialogClose')));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.byType(CartBottomSheet), findsNothing);
+
+    // Reopen and dismiss via the barrier.
+    await tester.tap(find.text('Buka Keranjang'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.byType(CartBottomSheet), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

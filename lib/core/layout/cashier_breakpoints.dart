@@ -15,7 +15,18 @@ class CashierBreakpoints {
   static const double railCompact = 72;
   static const double orderPaneMin = 240;
   static const double orderPaneMax = 420;
-  static const double productCardMaxExtent = 200;
+  static const double orderPaneCompactMax = 320;
+  static const double orderPaneTabletMin = 320;
+  static const double orderPaneTabletMax = 380;
+  static const double productCardMaxExtent = 220;
+  static const double compactProductCardMaxExtent = 190;
+
+  /// Catalog panes at least this wide use the responsive card grid.
+  static const double wideCatalogMinWidth = 600;
+  static const double productGridMaxCrossAxisExtent = 260;
+  static const double productGridSpacing = 12;
+  static const double productGridCardExtent = 188;
+  static const double bottomSheetMaxWidth = 560;
 }
 
 CashierLayout resolveCashierLayout(Size size) {

@@ -25,13 +25,18 @@ class CashierScreen extends ConsumerWidget {
             : LayoutBuilder(
                 builder: (context, constraints) {
                   final isTablet = layout == CashierLayout.tablet;
-                  final orderWidth =
-                      (constraints.maxWidth * (isTablet ? 0.36 : 0.40))
-                          .clamp(
-                            CashierBreakpoints.orderPaneMin,
-                            isTablet ? CashierBreakpoints.orderPaneMax : 320.0,
-                          )
-                          .toDouble();
+                  final orderWidth = (isTablet
+                          ? constraints.maxWidth * 0.34
+                          : constraints.maxWidth * 0.40)
+                      .clamp(
+                        isTablet
+                            ? CashierBreakpoints.orderPaneTabletMin
+                            : CashierBreakpoints.orderPaneMin,
+                        isTablet
+                            ? CashierBreakpoints.orderPaneTabletMax
+                            : CashierBreakpoints.orderPaneCompactMax,
+                      )
+                      .toDouble();
 
                   return Row(
                     children: [

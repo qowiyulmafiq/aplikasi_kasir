@@ -7,6 +7,7 @@ import '../../providers/inventory_provider.dart';
 import '../../providers/system_settings_provider.dart';
 import '../../services/excel_import_service.dart';
 import '../../widgets/inventory_item_card.dart';
+import '../../widgets/product_grid_card.dart';
 
 import '../../providers/category_provider.dart';
 import '../../providers/google_sheets_provider.dart';
@@ -210,11 +211,8 @@ class InventoryScreen extends ConsumerWidget {
                 // Tampilan jika data tersedia (Grid)
                 return GridView.builder(
                   padding: const EdgeInsets.all(16.0),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: systemSettings.showItemImage ? 0.8 : 1.4,
+                  gridDelegate: ProductGridCard.gridDelegate(
+                    showImage: systemSettings.showItemImage,
                   ),
                   itemCount: daftarBarang.length,
                   itemBuilder: (context, index) {

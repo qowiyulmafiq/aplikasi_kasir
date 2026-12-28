@@ -261,6 +261,7 @@ class _TransactionSuccessDialogState
                 ),
               ],
             ),
+            const SizedBox(height: 16),
           ],
         ],
       ),

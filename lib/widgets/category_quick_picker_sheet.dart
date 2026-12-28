@@ -12,6 +12,7 @@ class CategoryQuickPickerSheet extends ConsumerStatefulWidget {
   final ProductSortOption selectedSort;
   final ValueChanged<ProductSortOption> onSortSelected;
   final bool initialManageMode;
+  final bool isDialog;
 
   const CategoryQuickPickerSheet({
     super.key,
@@ -20,7 +21,11 @@ class CategoryQuickPickerSheet extends ConsumerStatefulWidget {
     required this.selectedSort,
     required this.onSortSelected,
     this.initialManageMode = false,
+    this.isDialog = false,
   });
+
+  static const double dialogBreakpoint = 600;
+  static const double dialogMaxWidth = 500;
 
   static void show({
     required BuildContext context,
@@ -29,11 +34,47 @@ class CategoryQuickPickerSheet extends ConsumerStatefulWidget {
     required ProductSortOption selectedSort,
     required ValueChanged<ProductSortOption> onSortSelected,
     bool initialManageMode = false,
+    bool useRootNavigator = true,
+    double? maxWidth,
   }) {
-    showModalBottomSheet(
+    final size = MediaQuery.sizeOf(context);
+    if (size.width >= dialogBreakpoint) {
+      showDialog<void>(
+        context: context,
+        useRootNavigator: useRootNavigator,
+        barrierDismissible: true,
+        builder: (context) => Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.all(24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: maxWidth ?? dialogMaxWidth,
+              maxHeight: size.height * 0.85,
+            ),
+            child: CategoryQuickPickerSheet(
+              selectedCategory: selectedCategory,
+              onCategorySelected: onCategorySelected,
+              selectedSort: selectedSort,
+              onSortSelected: onSortSelected,
+              initialManageMode: initialManageMode,
+              isDialog: true,
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+
+    showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: useRootNavigator,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      constraints: maxWidth == null ? null : BoxConstraints(maxWidth: maxWidth),
       builder: (context) => CategoryQuickPickerSheet(
         selectedCategory: selectedCategory,
         onCategorySelected: onCategorySelected,
@@ -174,71 +215,11 @@ class _CategoryQuickPickerSheetState
   Widget build(BuildContext context) {
     final categoriesAsync = ref.watch(categoryListProvider);
     final theme = Theme.of(context);
+    final isDialog = widget.isDialog;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      padding: EdgeInsets.only(
-        top: 16,
-        left: 16,
-        right: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Drag Indicator
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.outlineVariant,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Header Row with Mode Switcher
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                _isManageMode ? 'Kelola Kategori' : 'Filter & Urutkan Produk',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              Row(
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      _isManageMode
-                          ? Icons.filter_alt_outlined
-                          : Icons.edit_note_outlined,
-                      color: theme.colorScheme.primary,
-                    ),
-                    tooltip: _isManageMode ? 'Mode Filter' : 'Mode Kelola',
-                    onPressed: () {
-                      setState(() {
-                        _isManageMode = !_isManageMode;
-                      });
-                    },
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // MODE 1: KELOLA KATEGORI (MANAGE MODE)
-          if (_isManageMode) ...[
+    final bodyChildren = <Widget>[
+      // MODE 1: KELOLA KATEGORI (MANAGE MODE)
+      if (_isManageMode) ...[
             Row(
               children: [
                 Expanded(
@@ -270,8 +251,7 @@ class _CategoryQuickPickerSheetState
                 maxHeight: MediaQuery.of(context).size.height * 0.35,
               ),
               child: categoriesAsync.when(
-                loading: () =>
-                    const Center(child: CircularProgressIndicator()),
+                loading: () => const Center(child: CircularProgressIndicator()),
                 error: (err, _) =>
                     Center(child: Text('Gagal memuat kategori: $err')),
                 data: (categories) {
@@ -291,8 +271,8 @@ class _CategoryQuickPickerSheetState
                         contentPadding: EdgeInsets.zero,
                         leading: CircleAvatar(
                           radius: 16,
-                          backgroundColor: theme.colorScheme.primary
-                              .withValues(alpha: 0.1),
+                          backgroundColor:
+                              theme.colorScheme.primary.withValues(alpha: 0.1),
                           child: Text(
                             item.nama.substring(0, 1).toUpperCase(),
                             style: TextStyle(
@@ -382,7 +362,6 @@ class _CategoryQuickPickerSheetState
               ],
             ),
             const SizedBox(height: 10),
-
             categoriesAsync.maybeWhen(
               data: (list) {
                 if (list.length > 6) {
@@ -410,14 +389,12 @@ class _CategoryQuickPickerSheetState
               },
               orElse: () => const SizedBox.shrink(),
             ),
-
             ConstrainedBox(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.35,
               ),
               child: categoriesAsync.when(
-                loading: () =>
-                    const Center(child: CircularProgressIndicator()),
+                loading: () => const Center(child: CircularProgressIndicator()),
                 error: (err, _) =>
                     Center(child: Text('Gagal memuat kategori: $err')),
                 data: (categoriesList) {
@@ -463,6 +440,91 @@ class _CategoryQuickPickerSheetState
               ),
             ),
           ],
+        ];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: isDialog
+            ? BorderRadius.circular(20)
+            : const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      padding: isDialog
+          ? const EdgeInsets.all(16)
+          : EdgeInsets.only(
+              top: 16,
+              left: 16,
+              right: 16,
+              bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+            ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!isDialog) ...[
+            // Drag Indicator
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+
+          // Header Row with Mode Switcher
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  _isManageMode ? 'Kelola Kategori' : 'Filter & Urutkan Produk',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+              Row(
+                children: [
+                  IconButton(
+                    icon: Icon(
+                      _isManageMode
+                          ? Icons.filter_alt_outlined
+                          : Icons.edit_note_outlined,
+                      color: theme.colorScheme.primary,
+                    ),
+                    tooltip: _isManageMode ? 'Mode Filter' : 'Mode Kelola',
+                    onPressed: () {
+                      setState(() {
+                        _isManageMode = !_isManageMode;
+                      });
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 20),
+                    tooltip: 'Tutup',
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: bodyChildren,
+              ),
+            ),
+          ),
         ],
       ),
     );

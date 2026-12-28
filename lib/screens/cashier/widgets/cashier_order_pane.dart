@@ -38,19 +38,19 @@ class CashierOrderPane extends ConsumerWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+            padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
             child: Row(
               children: [
                 Icon(Icons.shopping_bag_outlined,
-                    size: 16, color: scheme.primary),
-                const SizedBox(width: 4),
+                    size: 18, color: scheme.primary),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     'Pesanan ($itemCount)',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -76,32 +76,32 @@ class CashierOrderPane extends ConsumerWidget {
             child: cart.isEmpty
                 ? Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(16),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             Icons.shopping_cart_outlined,
-                            size: 36,
+                            size: 40,
                             color: scheme.outline,
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           Text(
                             'Belum ada item',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 13.5,
                               fontWeight: FontWeight.w600,
                               color: scheme.onSurface,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 6),
                           Text(
                             'Ketuk produk untuk menambah pesanan',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 11,
-                              height: 1.2,
+                              fontSize: 11.5,
+                              height: 1.35,
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
@@ -112,7 +112,7 @@ class CashierOrderPane extends ConsumerWidget {
                 : ListView.separated(
                     key: const ValueKey('cashierOrderList'),
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     itemCount: cart.length,
                     separatorBuilder: (context, index) =>
                         const Divider(height: 1),
@@ -134,7 +134,7 @@ class CashierOrderPane extends ConsumerWidget {
             child: SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -145,13 +145,13 @@ class CashierOrderPane extends ConsumerWidget {
                             'Pajak (${opSettings.taxPercentage.toStringAsFixed(opSettings.taxPercentage.truncateToDouble() == opSettings.taxPercentage ? 0 : 1)}%)',
                         amount: taxAmount,
                       ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     _TotalRow(
                       label: 'Total',
                       amount: grandTotal,
                       isTotal: true,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
                       height: CashierBreakpoints.primaryActionHeight,

@@ -9,6 +9,7 @@ import '../../providers/operational_settings_provider.dart';
 import '../../utils/cart_helpers.dart';
 import '../../utils/currency_formatter.dart';
 import '../../widgets/app_choice_chip.dart';
+import '../../widgets/product_grid_card.dart';
 import '../../widgets/product_image_widget.dart';
 import '../cashier/cashier_screen.dart';
 import 'widgets/cart_bottom_sheet.dart';
@@ -387,11 +388,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 // Default Grid Mode
                 return GridView.builder(
                   padding: const EdgeInsets.all(16.0),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: systemSettings.showItemImage ? 0.8 : 1.4,
+                  gridDelegate: ProductGridCard.gridDelegate(
+                    showImage: systemSettings.showItemImage,
                   ),
                   itemCount: daftarBarang.length,
                   itemBuilder: (context, index) {
@@ -401,124 +399,34 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     final quantityInCart =
                         cartItemIndex >= 0 ? cart[cartItemIndex].kuantitas : 0;
 
-                    return Card(
-                      elevation: 1,
-                      clipBehavior: Clip.antiAlias,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(
-                          color: quantityInCart > 0
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).colorScheme.outlineVariant,
-                          width: quantityInCart > 0 ? 2 : 1,
-                        ),
+                    return ProductGridCard(
+                      barang: barang,
+                      showImage: systemSettings.showItemImage,
+                      isSelected: quantityInCart > 0,
+                      onTap: () => addBarangToCart(context, ref, barang),
+                      priceTrailing: Icon(
+                        Icons.add_shopping_cart,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
-                      child: InkWell(
-                        onTap: () {
-                          addBarangToCart(context, ref, barang);
-                        },
-                        child: Stack(
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (systemSettings.showItemImage)
-                                  Expanded(
-                                    flex: 3,
-                                    child: ProductImageWidget(
-                                      imagePath: barang.gambarPath,
-                                      namaBarang: barang.nama,
-                                      width: double.infinity,
-                                      height: double.infinity,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                Expanded(
-                                  flex: systemSettings.showItemImage ? 2 : 5,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(8.0),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          barang.nama,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 14,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        Text(
-                                          barang.kategori,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onSurfaceVariant,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        const Spacer(),
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Text(
-                                              CurrencyFormatter.formatRupiah(
-                                                  barang.harga),
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 13,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary,
-                                              ),
-                                            ),
-                                            Icon(
-                                              Icons.add_shopping_cart,
-                                              size: 18,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary,
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (quantityInCart > 0)
-                              Positioned(
-                                top: 8,
-                                right: 8,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    '$quantityInCart',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                    ),
-                                  ),
+                      topRightOverlay: quantityInCart > 0
+                          ? Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.primary,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                '$quantityInCart',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
                                 ),
                               ),
-                          ],
-                        ),
-                      ),
+                            )
+                          : null,
                     );
                   },
                 );

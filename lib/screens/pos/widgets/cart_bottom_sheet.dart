@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,20 +12,72 @@ import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/transaction_success_dialog.dart';
 
 class CartBottomSheet extends ConsumerStatefulWidget {
-  const CartBottomSheet({super.key});
+  const CartBottomSheet({
+    super.key,
+    this.isDialog = false,
+    this.keyboardInset,
+  });
+
+  /// Screens at least this wide present the checkout as a centered dialog.
+  /// Narrower screens keep the existing modal bottom sheet.
+  static const double dialogBreakpoint = 600;
+  static const double dialogMaxWidth = 520;
+  static const double dialogHeightFactor = 0.85;
+  static const double sheetHeightFactor = 0.9;
+
+  /// Whether this instance is rendered inside the wide-screen dialog.
+  /// The same content/business logic is shared by both presentations.
+  final bool isDialog;
+
+  /// Live keyboard inset forwarded by `show()` for the dialog variant, because
+  /// Dialog removes bottom view insets from the MediaQuery seen by its child.
+  final double? keyboardInset;
 
   /// Shared entry point for normal POS and Cashier Mode.
   ///
-  /// The sheet is scroll-controlled and capped at ~90% of the screen. The
-  /// widget itself re-checks the available height when the keyboard opens.
+  /// Phone / narrow screens (< 600dp) keep the scroll-controlled bottom sheet
+  /// capped at ~90% of the screen. Wide screens (>= 600dp) open the exact same
+  /// content as a centered dialog capped at 520dp wide / 85% tall.
   static Future<void> show(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    if (size.width >= dialogBreakpoint) {
+      return showDialog<void>(
+        context: context,
+        useRootNavigator: true,
+        barrierDismissible: true,
+        builder: (dialogContext) {
+          final media = MediaQuery.of(dialogContext);
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            // Keep the keyboard resize atomic so the layout swap between the
+            // regular footer and keyboard mode cannot be squeezed mid-animation.
+            insetAnimationDuration: Duration.zero,
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: 12,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: dialogMaxWidth,
+                maxHeight: media.size.height * dialogHeightFactor,
+              ),
+              child: CartBottomSheet(
+                isDialog: true,
+                keyboardInset: media.viewInsets.bottom,
+              ),
+            ),
+          );
+        },
+      );
+    }
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+        maxHeight: size.height * sheetHeightFactor,
       ),
       builder: (context) => const CartBottomSheet(),
     );
@@ -77,14 +131,29 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
         _bayarController.text.isNotEmpty &&
         kembalian < 0;
 
+    final isDialog = widget.isDialog;
     final media = MediaQuery.of(context);
-    final viewInsetsBottom = media.viewInsets.bottom;
-    // The sheet itself is capped at 90% of the screen by `show()`. The
+    // Dialog removes the view inset from the MediaQuery it gives its child,
+    // because Dialog itself shifts above the keyboard. Use the live inset
+    // forwarded from `show()` so the dialog content still knows when the
+    // keyboard is open.
+    final viewInsetsBottom = isDialog
+        ? (widget.keyboardInset ?? media.viewInsets.bottom)
+        : media.viewInsets.bottom;
+    // The sheet is capped at 90% (dialog: 85%) of the screen. On a phone the
     // keyboard padding is applied *inside* that cap, so the usable content
-    // height is the cap minus the inset (never the full screen minus inset).
-    final sheetMaxHeight = media.size.height * 0.9;
-    final maxHeight =
-        (sheetMaxHeight - viewInsetsBottom).clamp(0.0, sheetMaxHeight);
+    // height is the cap minus the inset. The dialog is already moved above the
+    // keyboard by Dialog, so its own height must only fit above the keyboard.
+    final sheetMaxHeight = media.size.height *
+        (isDialog
+            ? CartBottomSheet.dialogHeightFactor
+            : CartBottomSheet.sheetHeightFactor);
+    final maxHeight = isDialog
+        ? math.max(
+            0.0,
+            math.min(sheetMaxHeight, media.size.height - viewInsetsBottom),
+          )
+        : (sheetMaxHeight - viewInsetsBottom).clamp(0.0, sheetMaxHeight);
     final isShortLandscape =
         media.size.width > media.size.height && media.size.height < 480;
     final keyboardOpen = viewInsetsBottom > 0;
@@ -112,16 +181,18 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     );
 
     return Padding(
-      // Reserve the keyboard inset so the content always sits right above
-      // the soft keyboard. A plain Padding (not AnimatedPadding) keeps the
-      // layout switch atomic: during the closing animation the sheet would
-      // otherwise be squeezed into the old compact height and overflow.
-      padding: EdgeInsets.only(bottom: viewInsetsBottom),
+      // Reserve the keyboard inset on the phone sheet so the content always
+      // sits right above the soft keyboard. The dialog is already padded above
+      // the keyboard by Dialog itself, so it must not reserve the inset twice.
+      padding: EdgeInsets.only(bottom: isDialog ? 0 : viewInsetsBottom),
       child: Container(
         constraints: BoxConstraints(maxHeight: maxHeight),
+        clipBehavior: isDialog ? Clip.antiAlias : Clip.none,
         decoration: BoxDecoration(
           color: scheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: isDialog
+              ? BorderRadius.circular(20)
+              : const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: keyboardMode
             ? _buildKeyboardModeBody(
@@ -139,10 +210,11 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                     scheme,
                     totalQuantity: totalQuantity,
                     dense: isDense,
+                    isDialog: isDialog,
                   ),
                   const Divider(height: 1),
                   Expanded(
-                    child: isShortLandscape
+                    child: isShortLandscape && !isDialog
                         ? LayoutBuilder(
                             builder: (context, constraints) {
                               final paymentWidth = (constraints.maxWidth * 0.42)
@@ -344,6 +416,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     ColorScheme scheme, {
     required int totalQuantity,
     bool dense = false,
+    bool isDialog = false,
   }) {
     final width = MediaQuery.sizeOf(context).width;
     // Keep the text label only when there is room for it; on a phone the
@@ -357,7 +430,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (!dense) ...[
+          if (!dense && !isDialog) ...[
             Container(
               width: 40,
               height: 4,
@@ -460,6 +533,25 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                   ],
                 ),
               ),
+              if (isDialog) ...[
+                const SizedBox(width: 2),
+                IconButton(
+                  key: const ValueKey('checkoutDialogClose'),
+                  tooltip: 'Tutup',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 40,
+                    minHeight: 40,
+                  ),
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: Icon(
+                    Icons.close,
+                    size: 20,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ],
           ),
         ],
