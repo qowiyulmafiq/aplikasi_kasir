@@ -36,6 +36,10 @@ class Transaksi extends Table {
   IntColumn get nominalBayar => integer().nullable()();
   IntColumn get kembalian => integer().nullable()();
   TextColumn get namaKasir => text().nullable()();
+
+  // Status transaksi (schema v6): 'selesai' | 'dibatalkan'
+  TextColumn get status => text().withDefault(const Constant('selesai'))();
+  DateTimeColumn get dibatalkanPada => dateTime().nullable()();
 }
 
 class DetailTransaksi extends Table {
@@ -66,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration {
@@ -99,6 +103,10 @@ class AppDatabase extends _$AppDatabase {
             detailTransaksi,
             newColumns: [detailTransaksi.namaBarang],
           ));
+        }
+        if (from < 6) {
+          await m.addColumn(transaksi, transaksi.status);
+          await m.addColumn(transaksi, transaksi.dibatalkanPada);
         }
       },
       beforeOpen: (details) async {
@@ -311,6 +319,43 @@ class AppDatabase extends _$AppDatabase {
         row.readTableOrNull(barang),
       );
     }).toList();
+  }
+
+  // Membatalkan transaksi tanpa menghapus riwayat, dengan opsi restock otomatis.
+  Future<bool> batalkanTransaksi(int idTransaksi,
+      {bool kembalikanStok = true}) async {
+    return transaction(() async {
+      final trx = await (select(transaksi)
+            ..where((t) => t.id.equals(idTransaksi)))
+          .getSingleOrNull();
+      if (trx == null || trx.status == 'dibatalkan') {
+        return false;
+      }
+
+      if (kembalikanStok) {
+        final rincian = await (select(detailTransaksi)
+              ..where((t) => t.idTransaksi.equals(idTransaksi)))
+            .get();
+        for (final item in rincian) {
+          final targetBarang = await (select(barang)
+                ..where((b) => b.id.equals(item.idBarang)))
+              .getSingleOrNull();
+          if (targetBarang != null) {
+            await (update(barang)..where((b) => b.id.equals(item.idBarang)))
+                .write(BarangCompanion(
+                    stok: Value(targetBarang.stok + item.kuantitas)));
+          }
+        }
+      }
+
+      await (update(transaksi)..where((t) => t.id.equals(idTransaksi))).write(
+        TransaksiCompanion(
+          status: const Value('dibatalkan'),
+          dibatalkanPada: Value(DateTime.now()),
+        ),
+      );
+      return true;
+    });
   }
 
   // Menghapus transaksi beserta detailnya dan mengembalikan stok barang

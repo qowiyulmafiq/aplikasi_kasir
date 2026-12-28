@@ -25,7 +25,7 @@ final transactionsStreamProvider =
 typedef TransactionsStreamRef
     = AutoDisposeStreamProviderRef<List<TransaksiData>>;
 String _$filteredTransactionsHash() =>
-    r'45a11052228544a2f758b8586f91b129f1739ab2';
+    r'0bc10d51ff112caa6d81f97dbe466ead8d37c21a';
 
 /// See also [filteredTransactions].
 @ProviderFor(filteredTransactions)
@@ -41,7 +41,7 @@ final filteredTransactionsProvider =
 );
 
 typedef FilteredTransactionsRef = AutoDisposeProviderRef<List<TransaksiData>>;
-String _$filteredRevenueHash() => r'd738557c1e2f964bc6bfce3197ab917a328173fc';
+String _$filteredRevenueHash() => r'485a1a27bbdfd71a9e6ce8257ca475d1e4863859';
 
 /// See also [filteredRevenue].
 @ProviderFor(filteredRevenue)
@@ -57,7 +57,7 @@ final filteredRevenueProvider = AutoDisposeProvider<int>.internal(
 
 typedef FilteredRevenueRef = AutoDisposeProviderRef<int>;
 String _$filteredTransactionCountHash() =>
-    r'42dddbee3a775e079937cba0af09e37da4122b37';
+    r'ede6d7288b95acf531448e8e932f80d4e536f1bf';
 
 /// See also [filteredTransactionCount].
 @ProviderFor(filteredTransactionCount)
@@ -72,6 +72,23 @@ final filteredTransactionCountProvider = AutoDisposeProvider<int>.internal(
 );
 
 typedef FilteredTransactionCountRef = AutoDisposeProviderRef<int>;
+String _$filteredPaymentBreakdownHash() =>
+    r'9eed0db6b2c2fc4e36603d583948c6a5809d89d5';
+
+/// See also [filteredPaymentBreakdown].
+@ProviderFor(filteredPaymentBreakdown)
+final filteredPaymentBreakdownProvider =
+    AutoDisposeProvider<PaymentBreakdown>.internal(
+  filteredPaymentBreakdown,
+  name: r'filteredPaymentBreakdownProvider',
+  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+      ? null
+      : _$filteredPaymentBreakdownHash,
+  dependencies: null,
+  allTransitiveDependencies: null,
+);
+
+typedef FilteredPaymentBreakdownRef = AutoDisposeProviderRef<PaymentBreakdown>;
 String _$historySearchQueryHash() =>
     r'a76709602f61260636caf3585090762954b6bd26';
 
@@ -105,5 +122,22 @@ final historyDateFilterProvider =
 );
 
 typedef _$HistoryDateFilter = AutoDisposeNotifier<DateFilter>;
+String _$historyCustomDateRangeHash() =>
+    r'3c7f2128a35825bd7bf8bd804fc1656605287036';
+
+/// See also [HistoryCustomDateRange].
+@ProviderFor(HistoryCustomDateRange)
+final historyCustomDateRangeProvider = AutoDisposeNotifierProvider<
+    HistoryCustomDateRange, DateTimeRange?>.internal(
+  HistoryCustomDateRange.new,
+  name: r'historyCustomDateRangeProvider',
+  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+      ? null
+      : _$historyCustomDateRangeHash,
+  dependencies: null,
+  allTransitiveDependencies: null,
+);
+
+typedef _$HistoryCustomDateRange = AutoDisposeNotifier<DateTimeRange?>;
 // ignore_for_file: type=lint
 // ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member

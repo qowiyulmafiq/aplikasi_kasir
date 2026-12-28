@@ -623,6 +623,19 @@ class $TransaksiTable extends Transaksi
   late final GeneratedColumn<String> namaKasir = GeneratedColumn<String>(
       'nama_kasir', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('selesai'));
+  static const VerificationMeta _dibatalkanPadaMeta =
+      const VerificationMeta('dibatalkanPada');
+  @override
+  late final GeneratedColumn<DateTime> dibatalkanPada =
+      GeneratedColumn<DateTime>('dibatalkan_pada', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -635,7 +648,9 @@ class $TransaksiTable extends Transaksi
         metodePembayaran,
         nominalBayar,
         kembalian,
-        namaKasir
+        namaKasir,
+        status,
+        dibatalkanPada
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -702,6 +717,16 @@ class $TransaksiTable extends Transaksi
       context.handle(_namaKasirMeta,
           namaKasir.isAcceptableOrUnknown(data['nama_kasir']!, _namaKasirMeta));
     }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    }
+    if (data.containsKey('dibatalkan_pada')) {
+      context.handle(
+          _dibatalkanPadaMeta,
+          dibatalkanPada.isAcceptableOrUnknown(
+              data['dibatalkan_pada']!, _dibatalkanPadaMeta));
+    }
     return context;
   }
 
@@ -733,6 +758,10 @@ class $TransaksiTable extends Transaksi
           .read(DriftSqlType.int, data['${effectivePrefix}kembalian']),
       namaKasir: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}nama_kasir']),
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      dibatalkanPada: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}dibatalkan_pada']),
     );
   }
 
@@ -754,6 +783,8 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
   final int? nominalBayar;
   final int? kembalian;
   final String? namaKasir;
+  final String status;
+  final DateTime? dibatalkanPada;
   const TransaksiData(
       {required this.id,
       required this.totalHarga,
@@ -765,7 +796,9 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
       this.metodePembayaran,
       this.nominalBayar,
       this.kembalian,
-      this.namaKasir});
+      this.namaKasir,
+      required this.status,
+      this.dibatalkanPada});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -793,6 +826,10 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
     }
     if (!nullToAbsent || namaKasir != null) {
       map['nama_kasir'] = Variable<String>(namaKasir);
+    }
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || dibatalkanPada != null) {
+      map['dibatalkan_pada'] = Variable<DateTime>(dibatalkanPada);
     }
     return map;
   }
@@ -823,6 +860,10 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
       namaKasir: namaKasir == null && nullToAbsent
           ? const Value.absent()
           : Value(namaKasir),
+      status: Value(status),
+      dibatalkanPada: dibatalkanPada == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dibatalkanPada),
     );
   }
 
@@ -841,6 +882,8 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
       nominalBayar: serializer.fromJson<int?>(json['nominalBayar']),
       kembalian: serializer.fromJson<int?>(json['kembalian']),
       namaKasir: serializer.fromJson<String?>(json['namaKasir']),
+      status: serializer.fromJson<String>(json['status']),
+      dibatalkanPada: serializer.fromJson<DateTime?>(json['dibatalkanPada']),
     );
   }
   @override
@@ -858,6 +901,8 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
       'nominalBayar': serializer.toJson<int?>(nominalBayar),
       'kembalian': serializer.toJson<int?>(kembalian),
       'namaKasir': serializer.toJson<String?>(namaKasir),
+      'status': serializer.toJson<String>(status),
+      'dibatalkanPada': serializer.toJson<DateTime?>(dibatalkanPada),
     };
   }
 
@@ -872,7 +917,9 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
           Value<String?> metodePembayaran = const Value.absent(),
           Value<int?> nominalBayar = const Value.absent(),
           Value<int?> kembalian = const Value.absent(),
-          Value<String?> namaKasir = const Value.absent()}) =>
+          Value<String?> namaKasir = const Value.absent(),
+          String? status,
+          Value<DateTime?> dibatalkanPada = const Value.absent()}) =>
       TransaksiData(
         id: id ?? this.id,
         totalHarga: totalHarga ?? this.totalHarga,
@@ -890,6 +937,9 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
             nominalBayar.present ? nominalBayar.value : this.nominalBayar,
         kembalian: kembalian.present ? kembalian.value : this.kembalian,
         namaKasir: namaKasir.present ? namaKasir.value : this.namaKasir,
+        status: status ?? this.status,
+        dibatalkanPada:
+            dibatalkanPada.present ? dibatalkanPada.value : this.dibatalkanPada,
       );
   TransaksiData copyWithCompanion(TransaksiCompanion data) {
     return TransaksiData(
@@ -913,6 +963,10 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
           : this.nominalBayar,
       kembalian: data.kembalian.present ? data.kembalian.value : this.kembalian,
       namaKasir: data.namaKasir.present ? data.namaKasir.value : this.namaKasir,
+      status: data.status.present ? data.status.value : this.status,
+      dibatalkanPada: data.dibatalkanPada.present
+          ? data.dibatalkanPada.value
+          : this.dibatalkanPada,
     );
   }
 
@@ -929,7 +983,9 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
           ..write('metodePembayaran: $metodePembayaran, ')
           ..write('nominalBayar: $nominalBayar, ')
           ..write('kembalian: $kembalian, ')
-          ..write('namaKasir: $namaKasir')
+          ..write('namaKasir: $namaKasir, ')
+          ..write('status: $status, ')
+          ..write('dibatalkanPada: $dibatalkanPada')
           ..write(')'))
         .toString();
   }
@@ -946,7 +1002,9 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
       metodePembayaran,
       nominalBayar,
       kembalian,
-      namaKasir);
+      namaKasir,
+      status,
+      dibatalkanPada);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -961,7 +1019,9 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
           other.metodePembayaran == this.metodePembayaran &&
           other.nominalBayar == this.nominalBayar &&
           other.kembalian == this.kembalian &&
-          other.namaKasir == this.namaKasir);
+          other.namaKasir == this.namaKasir &&
+          other.status == this.status &&
+          other.dibatalkanPada == this.dibatalkanPada);
 }
 
 class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
@@ -976,6 +1036,8 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
   final Value<int?> nominalBayar;
   final Value<int?> kembalian;
   final Value<String?> namaKasir;
+  final Value<String> status;
+  final Value<DateTime?> dibatalkanPada;
   const TransaksiCompanion({
     this.id = const Value.absent(),
     this.totalHarga = const Value.absent(),
@@ -988,6 +1050,8 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
     this.nominalBayar = const Value.absent(),
     this.kembalian = const Value.absent(),
     this.namaKasir = const Value.absent(),
+    this.status = const Value.absent(),
+    this.dibatalkanPada = const Value.absent(),
   });
   TransaksiCompanion.insert({
     this.id = const Value.absent(),
@@ -1001,6 +1065,8 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
     this.nominalBayar = const Value.absent(),
     this.kembalian = const Value.absent(),
     this.namaKasir = const Value.absent(),
+    this.status = const Value.absent(),
+    this.dibatalkanPada = const Value.absent(),
   }) : totalHarga = Value(totalHarga);
   static Insertable<TransaksiData> custom({
     Expression<int>? id,
@@ -1014,6 +1080,8 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
     Expression<int>? nominalBayar,
     Expression<int>? kembalian,
     Expression<String>? namaKasir,
+    Expression<String>? status,
+    Expression<DateTime>? dibatalkanPada,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1027,6 +1095,8 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
       if (nominalBayar != null) 'nominal_bayar': nominalBayar,
       if (kembalian != null) 'kembalian': kembalian,
       if (namaKasir != null) 'nama_kasir': namaKasir,
+      if (status != null) 'status': status,
+      if (dibatalkanPada != null) 'dibatalkan_pada': dibatalkanPada,
     });
   }
 
@@ -1041,7 +1111,9 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
       Value<String?>? metodePembayaran,
       Value<int?>? nominalBayar,
       Value<int?>? kembalian,
-      Value<String?>? namaKasir}) {
+      Value<String?>? namaKasir,
+      Value<String>? status,
+      Value<DateTime?>? dibatalkanPada}) {
     return TransaksiCompanion(
       id: id ?? this.id,
       totalHarga: totalHarga ?? this.totalHarga,
@@ -1054,6 +1126,8 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
       nominalBayar: nominalBayar ?? this.nominalBayar,
       kembalian: kembalian ?? this.kembalian,
       namaKasir: namaKasir ?? this.namaKasir,
+      status: status ?? this.status,
+      dibatalkanPada: dibatalkanPada ?? this.dibatalkanPada,
     );
   }
 
@@ -1093,6 +1167,12 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
     if (namaKasir.present) {
       map['nama_kasir'] = Variable<String>(namaKasir.value);
     }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (dibatalkanPada.present) {
+      map['dibatalkan_pada'] = Variable<DateTime>(dibatalkanPada.value);
+    }
     return map;
   }
 
@@ -1109,7 +1189,9 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
           ..write('metodePembayaran: $metodePembayaran, ')
           ..write('nominalBayar: $nominalBayar, ')
           ..write('kembalian: $kembalian, ')
-          ..write('namaKasir: $namaKasir')
+          ..write('namaKasir: $namaKasir, ')
+          ..write('status: $status, ')
+          ..write('dibatalkanPada: $dibatalkanPada')
           ..write(')'))
         .toString();
   }
@@ -2179,6 +2261,8 @@ typedef $$TransaksiTableCreateCompanionBuilder = TransaksiCompanion Function({
   Value<int?> nominalBayar,
   Value<int?> kembalian,
   Value<String?> namaKasir,
+  Value<String> status,
+  Value<DateTime?> dibatalkanPada,
 });
 typedef $$TransaksiTableUpdateCompanionBuilder = TransaksiCompanion Function({
   Value<int> id,
@@ -2192,6 +2276,8 @@ typedef $$TransaksiTableUpdateCompanionBuilder = TransaksiCompanion Function({
   Value<int?> nominalBayar,
   Value<int?> kembalian,
   Value<String?> namaKasir,
+  Value<String> status,
+  Value<DateTime?> dibatalkanPada,
 });
 
 final class $$TransaksiTableReferences
@@ -2261,6 +2347,13 @@ class $$TransaksiTableFilterComposer
   ColumnFilters<String> get namaKasir => $composableBuilder(
       column: $table.namaKasir, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get dibatalkanPada => $composableBuilder(
+      column: $table.dibatalkanPada,
+      builder: (column) => ColumnFilters(column));
+
   Expression<bool> detailTransaksiRefs(
       Expression<bool> Function($$DetailTransaksiTableFilterComposer f) f) {
     final $$DetailTransaksiTableFilterComposer composer = $composerBuilder(
@@ -2328,6 +2421,13 @@ class $$TransaksiTableOrderingComposer
 
   ColumnOrderings<String> get namaKasir => $composableBuilder(
       column: $table.namaKasir, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get dibatalkanPada => $composableBuilder(
+      column: $table.dibatalkanPada,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$TransaksiTableAnnotationComposer
@@ -2371,6 +2471,12 @@ class $$TransaksiTableAnnotationComposer
 
   GeneratedColumn<String> get namaKasir =>
       $composableBuilder(column: $table.namaKasir, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get dibatalkanPada => $composableBuilder(
+      column: $table.dibatalkanPada, builder: (column) => column);
 
   Expression<T> detailTransaksiRefs<T extends Object>(
       Expression<T> Function($$DetailTransaksiTableAnnotationComposer a) f) {
@@ -2428,6 +2534,8 @@ class $$TransaksiTableTableManager extends RootTableManager<
             Value<int?> nominalBayar = const Value.absent(),
             Value<int?> kembalian = const Value.absent(),
             Value<String?> namaKasir = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<DateTime?> dibatalkanPada = const Value.absent(),
           }) =>
               TransaksiCompanion(
             id: id,
@@ -2441,6 +2549,8 @@ class $$TransaksiTableTableManager extends RootTableManager<
             nominalBayar: nominalBayar,
             kembalian: kembalian,
             namaKasir: namaKasir,
+            status: status,
+            dibatalkanPada: dibatalkanPada,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -2454,6 +2564,8 @@ class $$TransaksiTableTableManager extends RootTableManager<
             Value<int?> nominalBayar = const Value.absent(),
             Value<int?> kembalian = const Value.absent(),
             Value<String?> namaKasir = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<DateTime?> dibatalkanPada = const Value.absent(),
           }) =>
               TransaksiCompanion.insert(
             id: id,
@@ -2467,6 +2579,8 @@ class $$TransaksiTableTableManager extends RootTableManager<
             nominalBayar: nominalBayar,
             kembalian: kembalian,
             namaKasir: namaKasir,
+            status: status,
+            dibatalkanPada: dibatalkanPada,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (

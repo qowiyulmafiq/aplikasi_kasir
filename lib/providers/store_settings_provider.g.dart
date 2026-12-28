@@ -7,7 +7,7 @@ part of 'store_settings_provider.dart';
 // **************************************************************************
 
 String _$storeSettingsNotifierHash() =>
-    r'714fe1d8c0b10d60848ccaacff01168db21bcf4b';
+    r'0a47f9d9dc3bb98bbfc00cc31f994c57db493f5c';
 
 /// See also [StoreSettingsNotifier].
 @ProviderFor(StoreSettingsNotifier)

@@ -238,5 +238,100 @@ void main() {
             .getSingle();
     expect(saved.metodePembayaran, 'tunai');
     expect(saved.subtotal, 5000);
+    expect(saved.status, 'selesai');
+    expect(saved.dibatalkanPada, isNull);
+  });
+
+  test('migrasi schema v5 -> v6 mempertahankan data lama dan set status selesai',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('pos_v5_migration_');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File(p.join(dir.path, 'legacy_v5.sqlite'));
+
+    final raw = sqlite.sqlite3.open(file.path);
+    raw.execute('''
+      CREATE TABLE barang (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        nama TEXT NOT NULL,
+        kategori TEXT NOT NULL,
+        harga INTEGER NOT NULL,
+        gambar_path TEXT NULL,
+        stok INTEGER NOT NULL DEFAULT 0,
+        stok_minimal INTEGER NOT NULL DEFAULT 5,
+        kelola_stok INTEGER NOT NULL DEFAULT 1,
+        is_synced INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL DEFAULT (strftime('%s', CURRENT_TIMESTAMP)),
+        updated_at INTEGER NOT NULL DEFAULT (strftime('%s', CURRENT_TIMESTAMP))
+      );
+      CREATE TABLE transaksi (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        total_harga INTEGER NOT NULL,
+        tanggal_transaksi INTEGER NOT NULL DEFAULT (strftime('%s', CURRENT_TIMESTAMP)),
+        is_synced INTEGER NOT NULL DEFAULT 0,
+        subtotal INTEGER NULL,
+        pajak INTEGER NULL,
+        persentase_pajak REAL NULL,
+        metode_pembayaran TEXT NULL,
+        nominal_bayar INTEGER NULL,
+        kembalian INTEGER NULL,
+        nama_kasir TEXT NULL
+      );
+      CREATE TABLE detail_transaksi (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        id_transaksi INTEGER NOT NULL REFERENCES transaksi(id),
+        id_barang INTEGER NOT NULL,
+        nama_barang TEXT NULL,
+        kuantitas INTEGER NOT NULL,
+        harga_satuan INTEGER NOT NULL,
+        subtotal INTEGER NOT NULL
+      );
+      CREATE TABLE kategori (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        nama TEXT NOT NULL
+      );
+      CREATE TABLE deleted_barang (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        barang_id INTEGER NOT NULL,
+        deleted_at INTEGER NOT NULL DEFAULT (strftime('%s', CURRENT_TIMESTAMP))
+      );
+      INSERT INTO barang (id, nama, kategori, harga, stok) VALUES (1, 'Kopi', 'Minuman', 12000, 8);
+      INSERT INTO transaksi (id, total_harga, subtotal, metode_pembayaran, nominal_bayar, kembalian, nama_kasir)
+        VALUES (3, 24000, 24000, 'tunai', 30000, 6000, 'Budi');
+      INSERT INTO detail_transaksi (id_transaksi, id_barang, nama_barang, kuantitas, harga_satuan, subtotal)
+        VALUES (3, 1, 'Kopi', 2, 12000, 24000);
+      PRAGMA user_version = 5;
+    ''');
+    raw.dispose();
+
+    final migrated = AppDatabase(NativeDatabase(file));
+    addTearDown(migrated.close);
+
+    final trx = await migrated.getTransaksiById(3);
+    expect(trx, isNotNull);
+    expect(trx!.status, 'selesai');
+    expect(trx.dibatalkanPada, isNull);
+
+    // Batalkan transaksi dengan restock: status berubah, stok +2, riwayat tetap ada.
+    final cancelled = await migrated.batalkanTransaksi(3, kembalikanStok: true);
+    expect(cancelled, isTrue);
+
+    final afterCancel = await migrated.getTransaksiById(3);
+    expect(afterCancel!.status, 'dibatalkan');
+    expect(afterCancel.dibatalkanPada, isNotNull);
+    expect(await migrated.getDetailTransaksi(3), hasLength(1));
+
+    final barangAfter = await (migrated.select(migrated.barang)
+          ..where((b) => b.id.equals(1)))
+        .getSingle();
+    expect(barangAfter.stok, 10);
+
+    // Pembatalan kedua tidak boleh restock ulang.
+    final cancelledAgain =
+        await migrated.batalkanTransaksi(3, kembalikanStok: true);
+    expect(cancelledAgain, isFalse);
+    final barangAgain = await (migrated.select(migrated.barang)
+          ..where((b) => b.id.equals(1)))
+        .getSingle();
+    expect(barangAgain.stok, 10);
   });
 }

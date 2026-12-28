@@ -1,10 +1,66 @@
+import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../data/database/app_database.dart';
 import 'database_provider.dart';
 
 part 'history_provider.g.dart';
 
-enum DateFilter { today, last7Days, thisMonth, all }
+enum DateFilter { today, yesterday, last7Days, thisMonth, custom, all }
+
+class PaymentBreakdown {
+  final int tunai;
+  final int qris;
+  final int lainnya;
+
+  const PaymentBreakdown({
+    this.tunai = 0,
+    this.qris = 0,
+    this.lainnya = 0,
+  });
+
+  bool get hasAny => tunai > 0 || qris > 0 || lainnya > 0;
+}
+
+bool isTransactionActive(TransaksiData t) => t.status != 'dibatalkan';
+
+bool matchesDateFilter(
+  DateTime date,
+  DateFilter filter, {
+  DateTime? now,
+  DateTimeRange? customRange,
+}) {
+  final ref = now ?? DateTime.now();
+  final today = DateTime(ref.year, ref.month, ref.day);
+  final target = DateTime(date.year, date.month, date.day);
+
+  switch (filter) {
+    case DateFilter.today:
+      return target == today;
+    case DateFilter.yesterday:
+      final yesterday = today.subtract(const Duration(days: 1));
+      return target == yesterday;
+    case DateFilter.last7Days:
+      final diff = today.difference(target).inDays;
+      return diff >= 0 && diff < 7;
+    case DateFilter.thisMonth:
+      return date.year == ref.year && date.month == ref.month;
+    case DateFilter.custom:
+      if (customRange == null) return true;
+      final start = DateTime(
+        customRange.start.year,
+        customRange.start.month,
+        customRange.start.day,
+      );
+      final end = DateTime(
+        customRange.end.year,
+        customRange.end.month,
+        customRange.end.day,
+      );
+      return !target.isBefore(start) && !target.isAfter(end);
+    case DateFilter.all:
+      return true;
+  }
+}
 
 @riverpod
 class HistorySearchQuery extends _$HistorySearchQuery {
@@ -27,6 +83,16 @@ class HistoryDateFilter extends _$HistoryDateFilter {
 }
 
 @riverpod
+class HistoryCustomDateRange extends _$HistoryCustomDateRange {
+  @override
+  DateTimeRange? build() => null;
+
+  void setRange(DateTimeRange? range) {
+    state = range;
+  }
+}
+
+@riverpod
 Stream<List<TransaksiData>> transactionsStream(TransactionsStreamRef ref) {
   final db = ref.watch(appDatabaseProvider);
   return db.watchAllTransaksi();
@@ -35,34 +101,23 @@ Stream<List<TransaksiData>> transactionsStream(TransactionsStreamRef ref) {
 @riverpod
 List<TransaksiData> filteredTransactions(FilteredTransactionsRef ref) {
   final transactions = ref.watch(transactionsStreamProvider).valueOrNull ?? [];
-  final searchQuery = ref.watch(historySearchQueryProvider).trim().toLowerCase();
+  final searchQuery =
+      ref.watch(historySearchQueryProvider).trim().toLowerCase();
   final dateFilter = ref.watch(historyDateFilterProvider);
+  final customRange = ref.watch(historyCustomDateRangeProvider);
 
   final now = DateTime.now();
 
   return transactions.where((t) {
-    // Filter by Date (Jika sedang melakukan pencarian ID, cari di semua tanggal)
-    bool dateMatch = false;
-    if (searchQuery.isNotEmpty) {
-      dateMatch = true;
-    } else {
-      final date = t.tanggalTransaksi;
-      switch (dateFilter) {
-        case DateFilter.today:
-          dateMatch = date.year == now.year && date.month == now.month && date.day == now.day;
-          break;
-        case DateFilter.last7Days:
-          final diff = now.difference(date).inDays;
-          dateMatch = diff >= 0 && diff <= 7;
-          break;
-        case DateFilter.thisMonth:
-          dateMatch = date.year == now.year && date.month == now.month;
-          break;
-        case DateFilter.all:
-          dateMatch = true;
-          break;
-      }
-    }
+    // Jika sedang melakukan pencarian ID, cari di semua tanggal
+    final bool dateMatch = searchQuery.isNotEmpty
+        ? true
+        : matchesDateFilter(
+            t.tanggalTransaksi,
+            dateFilter,
+            now: now,
+            customRange: customRange,
+          );
 
     // Filter berdasarkan Pencarian ID Transaksi
     bool searchMatch = true;
@@ -93,11 +148,35 @@ List<TransaksiData> filteredTransactions(FilteredTransactionsRef ref) {
 @riverpod
 int filteredRevenue(FilteredRevenueRef ref) {
   final transactions = ref.watch(filteredTransactionsProvider);
-  return transactions.fold(0, (sum, t) => sum + t.totalHarga);
+  return transactions
+      .where(isTransactionActive)
+      .fold(0, (sum, t) => sum + t.totalHarga);
 }
 
 @riverpod
 int filteredTransactionCount(FilteredTransactionCountRef ref) {
   final transactions = ref.watch(filteredTransactionsProvider);
-  return transactions.length;
+  return transactions.where(isTransactionActive).length;
+}
+
+@riverpod
+PaymentBreakdown filteredPaymentBreakdown(FilteredPaymentBreakdownRef ref) {
+  final transactions = ref.watch(filteredTransactionsProvider);
+  int tunai = 0;
+  int qris = 0;
+  int lainnya = 0;
+
+  for (final t in transactions) {
+    if (!isTransactionActive(t)) continue;
+    final method = t.metodePembayaran?.toLowerCase().trim();
+    if (method == 'qris') {
+      qris += t.totalHarga;
+    } else if (method == 'tunai' || method == null || method.isEmpty) {
+      tunai += t.totalHarga;
+    } else {
+      lainnya += t.totalHarga;
+    }
+  }
+
+  return PaymentBreakdown(tunai: tunai, qris: qris, lainnya: lainnya);
 }

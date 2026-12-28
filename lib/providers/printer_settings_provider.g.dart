@@ -7,7 +7,7 @@ part of 'printer_settings_provider.dart';
 // **************************************************************************
 
 String _$printerSettingsNotifierHash() =>
-    r'083bb66529d0c8a74a18c17f173acf1478a05b86';
+    r'c5c9fdae227ac1a21d4802b2414fc37c72e2f4b4';
 
 /// Printer yang dipilih pengguna (disimpan di SharedPreferences).
 ///
