@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,7 @@ import '../core/layout/cashier_breakpoints.dart';
 import '../core/theme/app_theme.dart';
 import '../providers/cart_provider.dart';
 import '../providers/system_settings_provider.dart';
+import '../providers/user_profile_provider.dart';
 import '../widgets/custom_bottom_nav.dart';
 
 class MainLayout extends ConsumerWidget {
@@ -76,55 +79,41 @@ class MainLayout extends ConsumerWidget {
     ];
   }
 
-  Widget _buildBrandHeader(
-    BuildContext context,
+  Widget _buildUserAvatarHeader(
+    UserProfile profile,
     ColorScheme scheme,
-    AppSemanticColors semantic,
-    Color navSurface,
   ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hasAvatar =
+        profile.avatarPath != null && File(profile.avatarPath!).existsSync();
+
     return Padding(
-      key: const ValueKey('railBrandMark'),
+      key: const ValueKey('railUserAvatar'),
       padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.sm),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: isDark ? scheme.surfaceContainerHigh : scheme.primary,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(
-                    color: isDark
-                        ? scheme.outline.withValues(alpha: 0.45)
-                        : scheme.primary,
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  Icons.storefront_rounded,
-                  size: 22,
-                  color: isDark ? scheme.primary : scheme.onPrimary,
-                ),
+          Tooltip(
+            message: '${profile.namaKasir} · ${profile.namaShift}',
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: scheme.outlineVariant),
               ),
-              Positioned(
-                right: -2,
-                bottom: -2,
-                child: Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: semantic.success,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: navSurface, width: 2),
-                  ),
-                ),
+              child: CircleAvatar(
+                radius: 20,
+                backgroundColor: scheme.primaryContainer,
+                backgroundImage:
+                    hasAvatar ? FileImage(File(profile.avatarPath!)) : null,
+                child: !hasAvatar
+                    ? Icon(
+                        Icons.person,
+                        size: 22,
+                        color: scheme.onPrimaryContainer,
+                      )
+                    : null,
               ),
-            ],
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           SizedBox(
@@ -196,6 +185,7 @@ class MainLayout extends ConsumerWidget {
 
     final location = GoRouterState.of(context).uri.path;
     final cashierMode = ref.watch(systemSettingsNotifierProvider).cashierMode;
+    final userProfile = ref.watch(userProfileNotifierProvider);
     final cartCount = ref.watch(cartProvider).fold<int>(
           0,
           (sum, item) => sum + item.kuantitas,
@@ -233,12 +223,7 @@ class MainLayout extends ConsumerWidget {
                               _onDestinationSelected(context, index),
                           labelType: NavigationRailLabelType.all,
                           leading: showChrome
-                              ? _buildBrandHeader(
-                                  context,
-                                  scheme,
-                                  semantic,
-                                  navSurface,
-                                )
+                              ? _buildUserAvatarHeader(userProfile, scheme)
                               : null,
                           trailing: showChrome
                               ? _buildRailFooter(context, ref, scheme)

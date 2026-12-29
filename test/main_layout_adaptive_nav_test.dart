@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pos_mobile_app/providers/system_settings_provider.dart';
 import 'package:pos_mobile_app/screens/main_layout.dart';
 import 'package:pos_mobile_app/widgets/custom_bottom_nav.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeSystemSettings extends SystemSettingsNotifier {
   final bool cashierMode;
@@ -19,6 +20,10 @@ class _FakeSystemSettings extends SystemSettingsNotifier {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   Future<void> pumpShell(
     WidgetTester tester, {
     required Size size,
@@ -102,8 +107,12 @@ void main() {
     await tester.tap(find.text('Riwayat'));
     await tester.pumpAndSettle();
     expect(find.text('HISTORY_BODY'), findsOneWidget);
-    expect(find.byKey(const ValueKey('railBrandMark')), findsOneWidget);
+    expect(find.byKey(const ValueKey('railUserAvatar')), findsOneWidget);
     expect(find.byKey(const ValueKey('railThemeToggle')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('railUserAvatar')));
+    await tester.pumpAndSettle();
+    expect(find.text('HISTORY_BODY'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -116,7 +125,7 @@ void main() {
     );
 
     expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byKey(const ValueKey('railBrandMark')), findsNothing);
+    expect(find.byKey(const ValueKey('railUserAvatar')), findsNothing);
     expect(find.byKey(const ValueKey('railThemeToggle')), findsNothing);
     expect(tester.takeException(), isNull);
   });
