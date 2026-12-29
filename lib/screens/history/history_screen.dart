@@ -133,7 +133,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         _buildFilterSection(context, dateFilter, customRange),
         Expanded(
           child: transactions.isEmpty
-              ? _buildEmptyListState(context, isSearchEmpty: searchQuery.isNotEmpty)
+              ? _buildEmptyListState(context,
+                  isSearchEmpty: searchQuery.isNotEmpty)
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                   itemCount: flatEntries.length,
@@ -177,9 +178,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     const VerticalDivider(thickness: 1, width: 1),
                     Expanded(
                       child: ColoredBox(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerLow,
+                        color:
+                            Theme.of(context).colorScheme.surfaceContainerLow,
                         child: selectedTrx == null
                             ? _buildEmptyDetailPane(context)
                             : _buildDetailLoader(
@@ -443,7 +443,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                  style:
+                      TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -521,7 +522,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                   onChanged: (value) {
                     setState(() {});
-                    ref.read(historySearchQueryProvider.notifier).setQuery(value);
+                    ref
+                        .read(historySearchQueryProvider.notifier)
+                        .setQuery(value);
                   },
                 ),
               ),
@@ -712,9 +715,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 radius: 18,
                 backgroundColor: isCancelled
                     ? scheme.errorContainer
-                    : (isSelected
-                        ? scheme.primary
-                        : scheme.primaryContainer),
+                    : (isSelected ? scheme.primary : scheme.primaryContainer),
                 child: Icon(
                   isCancelled ? Icons.cancel_outlined : Icons.receipt_outlined,
                   size: 18,
@@ -1344,9 +1345,8 @@ class _DayGroup {
 
   _DayGroup({required this.day, required this.items});
 
-  int get activeSubtotal => items
-      .where(isTransactionActive)
-      .fold(0, (sum, t) => sum + t.totalHarga);
+  int get activeSubtotal =>
+      items.where(isTransactionActive).fold(0, (sum, t) => sum + t.totalHarga);
 }
 
 /// Tombol cetak ulang struk dari snapshot transaksi di riwayat.

@@ -326,9 +326,21 @@ class AppTheme {
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: navSurface,
+        minWidth: 88,
+        useIndicator: true,
         indicatorColor: scheme.primaryContainer,
-        selectedIconTheme: IconThemeData(color: scheme.onPrimaryContainer),
-        unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: BorderSide(color: scheme.primary.withValues(alpha: 0.4)),
+        ),
+        selectedIconTheme: IconThemeData(
+          color: scheme.onPrimaryContainer,
+          size: 22,
+        ),
+        unselectedIconTheme: IconThemeData(
+          color: scheme.onSurfaceVariant,
+          size: 22,
+        ),
         selectedLabelTextStyle: textTheme.labelMedium?.copyWith(
           color: scheme.primary,
           fontWeight: FontWeight.w700,
@@ -341,6 +353,10 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: navSurface,
         indicatorColor: scheme.primaryContainer,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: BorderSide(color: scheme.primary.withValues(alpha: 0.4)),
+        ),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         iconTheme: WidgetStateProperty.resolveWith((states) {

@@ -102,6 +102,22 @@ void main() {
     await tester.tap(find.text('Riwayat'));
     await tester.pumpAndSettle();
     expect(find.text('HISTORY_BODY'), findsOneWidget);
+    expect(find.byKey(const ValueKey('railBrandMark')), findsOneWidget);
+    expect(find.byKey(const ValueKey('railThemeToggle')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('short landscape (800x360) hides extra rail chrome without overflow',
+      (tester) async {
+    await pumpShell(
+      tester,
+      size: const Size(800, 360),
+      initialLocation: '/history',
+    );
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byKey(const ValueKey('railBrandMark')), findsNothing);
+    expect(find.byKey(const ValueKey('railThemeToggle')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
