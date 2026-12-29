@@ -58,7 +58,7 @@ void main() {
       barangToEdit: _sampleBarang,
     );
 
-    final saveButton = find.widgetWithText(ElevatedButton, 'Perbarui Barang');
+    final saveButton = find.widgetWithText(FilledButton, 'Perbarui Barang');
     final deleteButton = find.text('Hapus Produk Ini');
     expect(saveButton, findsOneWidget);
     expect(deleteButton, findsOneWidget);
@@ -76,7 +76,7 @@ void main() {
       (tester) async {
     await pumpForm(tester, size: const Size(400, 800));
 
-    final saveButton = find.widgetWithText(ElevatedButton, 'Simpan Barang');
+    final saveButton = find.widgetWithText(FilledButton, 'Simpan Barang');
     expect(saveButton, findsOneWidget);
 
     final saveRect = tester.getRect(saveButton);

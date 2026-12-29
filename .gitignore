@@ -45,5 +45,5 @@ app.*.map.json
 /android/app/release
 
 # Mengabaikan konfigurasi AI Ponytail agar tidak masuk ke GitHub
-.agents/rules/AGENTS.md
+.agents
 PROJECT_STATUS.md

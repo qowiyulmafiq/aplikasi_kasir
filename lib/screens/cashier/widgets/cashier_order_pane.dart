@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/layout/cashier_breakpoints.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../providers/cart_provider.dart';
 import '../../../providers/operational_settings_provider.dart';
 import '../../../utils/cart_helpers.dart';
@@ -9,11 +10,11 @@ import '../../../utils/currency_formatter.dart';
 import '../../../utils/dialog_helper.dart';
 import '../../pos/widgets/cart_bottom_sheet.dart';
 
-/// Order pane for Cashier Mode (tablet + compact landscape).
+/// Order pane for Cashier Mode & tablet POS split-view.
 ///
 /// The line list owns its scroll while the totals and Pay button stay pinned
 /// at the bottom, so the panes scroll independently and Pay never scrolls
-/// off-screen. Pay reuses the existing cart/payment bottom sheet.
+/// off-screen. Pay reuses the existing cart/payment sheet/dialog.
 class CashierOrderPane extends ConsumerWidget {
   const CashierOrderPane({super.key});
 
@@ -23,7 +24,14 @@ class CashierOrderPane extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final paneSurface =
+        isDark ? scheme.surfaceContainerLow : scheme.surfaceContainerLowest;
+    final footerSurface =
+        isDark ? scheme.surfaceContainer : scheme.surfaceContainerLow;
+
     final cart = ref.watch(cartProvider);
     final cartNotifier = ref.read(cartProvider.notifier);
     final opSettings = ref.watch(operationalSettingsNotifierProvider);
@@ -34,31 +42,46 @@ class CashierOrderPane extends ConsumerWidget {
     final itemCount = cart.fold<int>(0, (sum, item) => sum + item.kuantitas);
 
     return ColoredBox(
-      color: scheme.surfaceContainerLow,
+      color: paneSurface,
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.xs,
+              AppSpacing.sm,
+              AppSpacing.xs,
+            ),
             child: Row(
               children: [
-                Icon(Icons.shopping_bag_outlined,
-                    size: 18, color: scheme.primary),
-                const SizedBox(width: 6),
+                Icon(
+                  Icons.shopping_bag_outlined,
+                  size: 18,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
                     'Pesanan ($itemCount)',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
+                    style: AppTypography.tabular(
+                      (theme.textTheme.titleSmall ??
+                              const TextStyle(fontSize: 14))
+                          .copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
                 IconButton(
                   tooltip: 'Kosongkan Pesanan',
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.delete_outline, size: 18),
+                  icon: Icon(
+                    Icons.delete_outline,
+                    size: 18,
+                    color: cart.isEmpty
+                        ? scheme.onSurfaceVariant.withValues(alpha: 0.4)
+                        : scheme.error,
+                  ),
                   onPressed: cart.isEmpty
                       ? null
                       : () => DialogHelper.showDeleteConfirm(
@@ -76,7 +99,7 @@ class CashierOrderPane extends ConsumerWidget {
             child: cart.isEmpty
                 ? Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -85,22 +108,24 @@ class CashierOrderPane extends ConsumerWidget {
                             size: 40,
                             color: scheme.outline,
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: AppSpacing.md),
                           Text(
                             'Belum ada item',
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13.5,
+                            style: (theme.textTheme.titleSmall ??
+                                    const TextStyle(fontSize: 14))
+                                .copyWith(
                               fontWeight: FontWeight.w600,
                               color: scheme.onSurface,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: AppSpacing.xs),
                           Text(
                             'Ketuk produk untuk menambah pesanan',
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 11.5,
+                            style: (theme.textTheme.bodySmall ??
+                                    const TextStyle(fontSize: 12))
+                                .copyWith(
                               height: 1.35,
                               color: scheme.onSurfaceVariant,
                             ),
@@ -111,8 +136,10 @@ class CashierOrderPane extends ConsumerWidget {
                   )
                 : ListView.separated(
                     key: const ValueKey('cashierOrderList'),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
                     itemCount: cart.length,
                     separatorBuilder: (context, index) =>
                         const Divider(height: 1),
@@ -130,11 +157,11 @@ class CashierOrderPane extends ConsumerWidget {
           ),
           const Divider(height: 1),
           Container(
-            color: scheme.surfaceContainerHigh,
+            color: footerSurface,
             child: SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -145,25 +172,23 @@ class CashierOrderPane extends ConsumerWidget {
                             'Pajak (${opSettings.taxPercentage.toStringAsFixed(opSettings.taxPercentage.truncateToDouble() == opSettings.taxPercentage ? 0 : 1)}%)',
                         amount: taxAmount,
                       ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.sm),
                     _TotalRow(
                       label: 'Total',
                       amount: grandTotal,
                       isTotal: true,
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: AppSpacing.md),
                     SizedBox(
                       width: double.infinity,
                       height: CashierBreakpoints.primaryActionHeight,
-                      child: ElevatedButton(
+                      child: FilledButton(
                         onPressed: cart.isEmpty
                             ? null
                             : () => _showPaymentSheet(context),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: scheme.primary,
-                          foregroundColor: scheme.onPrimary,
+                        style: FilledButton.styleFrom(
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
                         ),
                         child: const FittedBox(
@@ -173,7 +198,7 @@ class CashierOrderPane extends ConsumerWidget {
                             maxLines: 1,
                             style: TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -203,10 +228,11 @@ class _OrderLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -217,13 +243,15 @@ class _OrderLine extends StatelessWidget {
                   item.barang.nama,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: (theme.textTheme.bodyMedium ??
+                          const TextStyle(fontSize: 13))
+                      .copyWith(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.sm),
               SizedBox(
                 width: 88,
                 child: FittedBox(
@@ -232,16 +260,20 @@ class _OrderLine extends StatelessWidget {
                   child: Text(
                     CurrencyFormatter.formatRupiah(item.subtotal),
                     maxLines: 1,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
+                    style: AppTypography.tabular(
+                      (theme.textTheme.bodyMedium ??
+                              const TextStyle(fontSize: 13))
+                          .copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: AppSpacing.xs),
           Row(
             children: [
               Expanded(
@@ -250,14 +282,16 @@ class _OrderLine extends StatelessWidget {
                         '${item.kuantitas} x ${CurrencyFormatter.formatRupiah(item.barang.harga)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: scheme.onSurfaceVariant,
+                        style: AppTypography.tabular(
+                          TextStyle(
+                            fontSize: 11,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       )
                     : const SizedBox.shrink(),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.sm),
               _QtyStepper(
                 quantity: item.kuantitas,
                 onDecrease: onDecrease,
@@ -288,10 +322,11 @@ class _QtyStepper extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
+        color: scheme.surfaceContainerLow,
         border: Border.all(color: scheme.outlineVariant),
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -299,17 +334,17 @@ class _QtyStepper extends StatelessWidget {
             icon: Icons.remove,
             color: scheme.error,
             onTap: onDecrease,
-            borderRadius:
-                const BorderRadius.horizontal(left: Radius.circular(6)),
           ),
           SizedBox(
             width: 32,
             child: Center(
               child: Text(
                 '$quantity',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
+                style: AppTypography.tabular(
+                  const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -318,8 +353,6 @@ class _QtyStepper extends StatelessWidget {
             icon: Icons.add,
             color: scheme.primary,
             onTap: onIncrease,
-            borderRadius:
-                const BorderRadius.horizontal(right: Radius.circular(6)),
           ),
         ],
       ),
@@ -331,24 +364,21 @@ class _StepperButton extends StatelessWidget {
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
-  final BorderRadius borderRadius;
 
   const _StepperButton({
     required this.icon,
     required this.color,
     required this.onTap,
-    required this.borderRadius,
   });
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: borderRadius,
       child: SizedBox(
-        width: 36,
-        height: 36,
-        child: Icon(icon, size: 17, color: color),
+        width: 40,
+        height: 40,
+        child: Icon(icon, size: 18, color: color),
       ),
     );
   }
@@ -380,24 +410,26 @@ class _TotalRow extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: isTotal ? 14 : 12,
-                fontWeight: isTotal ? FontWeight.bold : FontWeight.w500,
+                fontWeight: isTotal ? FontWeight.w700 : FontWeight.w500,
                 color: isTotal ? scheme.onSurface : scheme.onSurfaceVariant,
               ),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpacing.sm),
           SizedBox(
-            width: isTotal ? 124 : 112,
+            width: isTotal ? 128 : 112,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
               child: Text(
                 CurrencyFormatter.formatRupiah(amount),
                 maxLines: 1,
-                style: TextStyle(
-                  fontSize: isTotal ? 23 : 12,
-                  fontWeight: isTotal ? FontWeight.w900 : FontWeight.w600,
-                  color: isTotal ? scheme.primary : scheme.onSurface,
+                style: AppTypography.tabular(
+                  TextStyle(
+                    fontSize: isTotal ? 22 : 12,
+                    fontWeight: isTotal ? FontWeight.w800 : FontWeight.w600,
+                    color: isTotal ? scheme.primary : scheme.onSurface,
+                  ),
                 ),
               ),
             ),

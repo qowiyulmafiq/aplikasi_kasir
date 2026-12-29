@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/theme/app_theme.dart';
 import '../providers/category_provider.dart';
 import '../providers/inventory_provider.dart';
 import '../data/database/app_database.dart';
@@ -45,9 +46,10 @@ class CategoryQuickPickerSheet extends ConsumerStatefulWidget {
         barrierDismissible: true,
         builder: (context) => Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.all(24),
+          elevation: 0,
+          insetPadding: const EdgeInsets.all(AppSpacing.xl),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           clipBehavior: Clip.antiAlias,
           child: ConstrainedBox(
@@ -135,10 +137,14 @@ class _CategoryQuickPickerSheetState
     await ref.read(categoryListProvider.notifier).addKategori(text);
     _addController.clear();
     if (mounted) {
+      final semantic = AppSemanticColors.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Kategori "$text" berhasil ditambahkan!'),
-          backgroundColor: Colors.green,
+          content: Text(
+            'Kategori "$text" berhasil ditambahkan!',
+            style: TextStyle(color: semantic.onSuccess),
+          ),
+          backgroundColor: semantic.success,
           duration: const Duration(seconds: 2),
         ),
       );
@@ -162,7 +168,7 @@ class _CategoryQuickPickerSheetState
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Batal'),
           ),
-          ElevatedButton(
+          FilledButton(
             onPressed: () async {
               final newName = editController.text.trim();
               if (newName.isNotEmpty && newName != kategori.nama) {
@@ -180,6 +186,7 @@ class _CategoryQuickPickerSheetState
   }
 
   void _handleHapusKategori(KategoriData kategori) {
+    final scheme = Theme.of(context).colorScheme;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -193,10 +200,10 @@ class _CategoryQuickPickerSheetState
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Batal'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.error,
+              foregroundColor: scheme.onError,
             ),
             onPressed: () async {
               await ref
@@ -228,24 +235,26 @@ class _CategoryQuickPickerSheetState
                     hintText: 'Tambah kategori baru...',
                   ),
                 ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
+                const SizedBox(width: AppSpacing.sm),
+                FilledButton.icon(
                   onPressed: _handleTambahKategori,
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('Tambah'),
-                  style: ElevatedButton.styleFrom(
+                  style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.md,
+                    ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             const Divider(height: 1),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             ConstrainedBox(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.35,
@@ -286,7 +295,9 @@ class _CategoryQuickPickerSheetState
                           item.nama,
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: isDefault ? Colors.grey.shade600 : null,
+                            color: isDefault
+                                ? theme.colorScheme.onSurfaceVariant
+                                : null,
                           ),
                         ),
                         trailing: Row(
@@ -299,8 +310,11 @@ class _CategoryQuickPickerSheetState
                             ),
                             if (!isDefault)
                               IconButton(
-                                icon: const Icon(Icons.delete_outline,
-                                    size: 20, color: Colors.red),
+                                icon: Icon(
+                                  Icons.delete_outline,
+                                  size: 20,
+                                  color: theme.colorScheme.error,
+                                ),
                                 onPressed: () => _handleHapusKategori(item),
                                 tooltip: 'Hapus Kategori',
                               ),
@@ -320,17 +334,19 @@ class _CategoryQuickPickerSheetState
               children: [
                 Icon(Icons.sort_rounded,
                     size: 18, color: theme.colorScheme.onSurfaceVariant),
-                const SizedBox(width: 6),
-                const Text(
+                const SizedBox(width: AppSpacing.sm),
+                Text(
                   'Urutkan Berdasarkan',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.md),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
               children: ProductSortOption.values.map((option) {
                 final isSelected = _activeSort == option;
                 return AppChoiceChip(
@@ -347,26 +363,28 @@ class _CategoryQuickPickerSheetState
                 );
               }).toList(),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             const Divider(height: 1),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             Row(
               children: [
                 Icon(Icons.category_outlined,
                     size: 18, color: theme.colorScheme.onSurfaceVariant),
-                const SizedBox(width: 6),
-                const Text(
+                const SizedBox(width: AppSpacing.sm),
+                Text(
                   'Pilih Kategori',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.md),
             categoriesAsync.maybeWhen(
               data: (list) {
                 if (list.length > 6) {
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 12.0),
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
                     child: SearchBar(
                       controller: _searchController,
                       hintText: 'Cari nama kategori...',
@@ -374,9 +392,9 @@ class _CategoryQuickPickerSheetState
                           color: theme.colorScheme.onSurfaceVariant),
                       elevation: const WidgetStatePropertyAll(0),
                       backgroundColor: WidgetStatePropertyAll(
-                          theme.colorScheme.surfaceContainerHighest),
+                          theme.colorScheme.surfaceContainerHigh),
                       padding: const WidgetStatePropertyAll(
-                          EdgeInsets.symmetric(horizontal: 14.0)),
+                          EdgeInsets.symmetric(horizontal: AppSpacing.lg)),
                       onChanged: (val) {
                         setState(() {
                           _searchQuery = val.toLowerCase().trim();
@@ -442,20 +460,31 @@ class _CategoryQuickPickerSheetState
           ],
         ];
 
+    final containerColor = theme.brightness == Brightness.dark
+        ? (isDialog
+            ? theme.colorScheme.surfaceContainer
+            : theme.colorScheme.surfaceContainerLow)
+        : theme.colorScheme.surfaceContainerLowest;
+
     return Container(
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
+        color: containerColor,
+        border: isDialog
+            ? Border.all(color: theme.colorScheme.outlineVariant)
+            : null,
         borderRadius: isDialog
-            ? BorderRadius.circular(20)
-            : const BorderRadius.vertical(top: Radius.circular(20)),
+            ? BorderRadius.circular(AppRadius.lg)
+            : const BorderRadius.vertical(
+                top: Radius.circular(AppRadius.xl),
+              ),
       ),
       padding: isDialog
-          ? const EdgeInsets.all(16)
+          ? const EdgeInsets.all(AppSpacing.lg)
           : EdgeInsets.only(
-              top: 16,
-              left: 16,
-              right: 16,
-              bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+              top: AppSpacing.lg,
+              left: AppSpacing.lg,
+              right: AppSpacing.lg,
+              bottom: MediaQuery.of(context).viewInsets.bottom + AppSpacing.lg,
             ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -469,11 +498,11 @@ class _CategoryQuickPickerSheetState
                 height: 4,
                 decoration: BoxDecoration(
                   color: theme.colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: BorderRadius.circular(AppRadius.full),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
           ],
 
           // Header Row with Mode Switcher
@@ -485,8 +514,9 @@ class _CategoryQuickPickerSheetState
                   _isManageMode ? 'Kelola Kategori' : 'Filter & Urutkan Produk',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold),
+                  style: (theme.textTheme.titleMedium ??
+                          const TextStyle(fontSize: 18))
+                      .copyWith(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
               ),
               Row(

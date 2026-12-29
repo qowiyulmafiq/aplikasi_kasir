@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../core/theme/app_theme.dart';
 
 /// Reusable CustomTextField dengan gaya UI modern:
 /// Label diletakkan secara permanen di luar & di atas kotak input (tanpa floating label).
@@ -59,6 +60,9 @@ class CustomTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final enabledFill = theme.brightness == Brightness.dark
+        ? colorScheme.surfaceContainerLow
+        : colorScheme.surfaceContainerLowest;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -86,7 +90,7 @@ class CustomTextField extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.sm),
         ],
         TextFormField(
           controller: controller,
@@ -104,7 +108,8 @@ class CustomTextField extends StatelessWidget {
           focusNode: focusNode,
           textInputAction: textInputAction,
           onFieldSubmitted: onSubmitted,
-          style: TextStyle(color: colorScheme.onSurface, fontSize: 14),
+          style: (theme.textTheme.bodyMedium ?? const TextStyle(fontSize: 14))
+              .copyWith(color: colorScheme.onSurface),
           decoration: InputDecoration(
             hintText: hintText,
             helperText: helperText,
@@ -113,30 +118,32 @@ class CustomTextField extends StatelessWidget {
             prefixText: prefixText,
             suffixText: suffixText,
             isDense: true,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.md,
+            ),
             filled: true,
             fillColor: enabled
-                ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.4)
-                : colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
+                ? enabledFill
+                : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: colorScheme.outlineVariant),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderSide: BorderSide(color: colorScheme.outline),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: colorScheme.outlineVariant),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderSide: BorderSide(color: colorScheme.outline),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
             ),
             errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               borderSide: BorderSide(color: colorScheme.error),
             ),
             focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               borderSide: BorderSide(color: colorScheme.error, width: 1.5),
             ),
           ),

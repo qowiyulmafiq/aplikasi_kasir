@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../core/theme/app_theme.dart';
 import '../../providers/store_settings_provider.dart';
 import '../../providers/user_profile_provider.dart';
 import '../../widgets/custom_text_field.dart';
@@ -60,6 +61,12 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final semantic = AppSemanticColors.of(context);
+    final navSurface = theme.brightness == Brightness.dark
+        ? scheme.surfaceContainerLow
+        : scheme.surfaceContainerLowest;
     final settings = ref.watch(storeSettingsNotifierProvider);
     final userProfile = ref.watch(userProfileNotifierProvider);
     final isDesktop = MediaQuery.of(context).size.width > 800;
@@ -68,6 +75,10 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
       appBar: AppBar(
         title: const Text('Toko & Struk'),
         elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,11 +118,11 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
                   // Dropdown Ukuran Kertas
                   Row(
                     children: [
-                      const Icon(Icons.print, color: Colors.grey),
-                      const SizedBox(width: 16),
+                      Icon(Icons.print, color: scheme.onSurfaceVariant),
+                      const SizedBox(width: AppSpacing.lg),
                       const Text('Ukuran Kertas: ',
                           style: TextStyle(fontSize: 16)),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: AppSpacing.lg),
                       DropdownButton<String>(
                         value: settings.ukuranKertas,
                         items: const [
@@ -146,16 +157,20 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
                     contentPadding: EdgeInsets.zero,
                   ),
 
-                  const SizedBox(height: 32),
+                  const SizedBox(height: AppSpacing.xxl),
                   SizedBox(
                     width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton.icon(
+                    height: 48,
+                    child: FilledButton.icon(
                       onPressed: () {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text('Pengaturan berhasil disimpan!'),
-                              backgroundColor: Colors.green),
+                          SnackBar(
+                            content: Text(
+                              'Pengaturan berhasil disimpan!',
+                              style: TextStyle(color: semantic.onSuccess),
+                            ),
+                            backgroundColor: semantic.success,
+                          ),
                         );
                       },
                       icon: const Icon(Icons.save),
@@ -168,25 +183,32 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
           ),
 
           // KANAN: Live Preview Struk
-          if (isDesktop)
+          if (isDesktop) ...[
+            const VerticalDivider(width: 1),
             Expanded(
               flex: 2,
               child: Container(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                color: scheme.surfaceContainerLow,
                 child: Center(
                   child: _buildReceiptPreview(settings, userProfile),
                 ),
               ),
             ),
+          ],
         ],
       ),
       // Jika Mobile, preview bisa pakai FloatingActionButton atau BottomSheet,
       // tapi untuk kesederhanaan kita tampilkan di paling bawah scroll jika tidak desktop
       bottomNavigationBar: !isDesktop
           ? Container(
-              padding: const EdgeInsets.all(16),
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: ElevatedButton.icon(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                color: navSurface,
+                border: Border(
+                  top: BorderSide(color: scheme.outlineVariant),
+                ),
+              ),
+              child: FilledButton.icon(
                 onPressed: () {
                   showModalBottomSheet(
                     context: context,
@@ -195,10 +217,10 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
                     builder: (context) => Container(
                       height: MediaQuery.of(context).size.height * 0.7,
                       decoration: BoxDecoration(
-                        color:
-                            Theme.of(context).colorScheme.surfaceContainerHighest, // Warna abu-abu background struk
-                        borderRadius:
-                            const BorderRadius.vertical(top: Radius.circular(20)),
+                        color: scheme.surfaceContainerLow,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(AppRadius.xl),
+                        ),
                       ),
                       child: Column(
                         children: [

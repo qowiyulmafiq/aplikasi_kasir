@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../providers/cart_provider.dart';
 import '../../../providers/operational_settings_provider.dart';
 import '../../../providers/user_profile_provider.dart';
@@ -195,6 +196,12 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       dense: isDense,
     );
 
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final sheetSurface = isDark
+        ? (isDialog ? scheme.surfaceContainer : scheme.surfaceContainerLow)
+        : scheme.surfaceContainerLowest;
+
     return Padding(
       // Reserve the keyboard inset on the phone sheet so the content always
       // sits right above the soft keyboard. The dialog is already padded above
@@ -204,11 +211,19 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
         constraints: BoxConstraints(maxHeight: maxHeight),
         clipBehavior: isDialog ? Clip.antiAlias : Clip.none,
         decoration: BoxDecoration(
-          color: scheme.surface,
+          color: sheetSurface,
           borderRadius: isDialog
-              ? BorderRadius.circular(20)
-              : const BorderRadius.vertical(top: Radius.circular(20)),
+              ? BorderRadius.circular(AppRadius.lg)
+              : const BorderRadius.vertical(
+                  top: Radius.circular(AppRadius.xl),
+                ),
         ),
+        foregroundDecoration: isDialog
+            ? BoxDecoration(
+                border: Border.all(color: scheme.outlineVariant),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+              )
+            : null,
         child: keyboardMode
             ? _buildKeyboardModeBody(
                 context: context,
@@ -355,11 +370,13 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                   child: Text(
                     CurrencyFormatter.formatRupiah(grandTotal),
                     maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      color: scheme.primary,
-                      height: 1.1,
+                    style: AppTypography.tabular(
+                      TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: scheme.primary,
+                        height: 1.1,
+                      ),
                     ),
                   ),
                 ),
@@ -377,10 +394,12 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             key: const ValueKey('keyboardChangeLine'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: showKurang ? scheme.error : scheme.primary,
+            style: AppTypography.tabular(
+              TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: showKurang ? scheme.error : scheme.primary,
+              ),
             ),
           ),
         ],
@@ -462,9 +481,9 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             )
           : EdgeInsets.fromLTRB(
               _kHorizontalInset,
-              12,
+              AppSpacing.md,
               rightInset,
-              10,
+              AppSpacing.sm,
             ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -475,10 +494,10 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
               height: 4,
               decoration: BoxDecoration(
                 color: scheme.outlineVariant,
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: BorderRadius.circular(AppRadius.full),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.sm),
           ],
           Row(
             children: [
@@ -487,7 +506,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                 color: scheme.primary,
                 size: dense ? 18 : 22,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.sm),
               const Expanded(
                 child: Text(
                   'Keranjang',
@@ -495,11 +514,11 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               // Count + clear are one compact group pinned to the
               // top-right corner instead of stretching into the middle.
               ConstrainedBox(
@@ -511,22 +530,24 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                       child: Container(
                         key: const ValueKey('itemCountChip'),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xs,
                         ),
                         decoration: BoxDecoration(
                           color: scheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
                             '${cart.length} jenis · $totalQuantity pcs',
                             maxLines: 1,
-                            style: TextStyle(
-                              fontSize: dense ? 11 : 12,
-                              color: scheme.onPrimaryContainer,
-                              fontWeight: FontWeight.bold,
+                            style: AppTypography.tabular(
+                              TextStyle(
+                                fontSize: dense ? 11 : 12,
+                                color: scheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
@@ -573,7 +594,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                 ),
               ),
               if (isDialog) ...[
-                const SizedBox(width: 2),
+                const SizedBox(width: AppSpacing.xs),
                 IconButton(
                   key: const ValueKey('checkoutDialogClose'),
                   tooltip: 'Tutup',
@@ -674,13 +695,15 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       CurrencyFormatter.formatRupiah(item.barang.harga),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: scheme.onSurface,
+                      style: AppTypography.tabular(
+                        TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurface,
+                        ),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -688,14 +711,15 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               // Kontrol kuantitas: setiap tombol punya target sentuh 40dp.
               Container(
                 decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
+                  color: scheme.surfaceContainerLow,
                   border: Border.all(color: scheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
+                clipBehavior: Clip.antiAlias,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -722,9 +746,11 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                       alignment: Alignment.center,
                       child: Text(
                         '${item.kuantitas}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
+                        style: AppTypography.tabular(
+                          const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     ),
@@ -738,7 +764,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               // Subtotal
               SizedBox(
                 width: 64,
@@ -748,9 +774,11 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                   child: Text(
                     CurrencyFormatter.formatRupiah(item.subtotal),
                     textAlign: TextAlign.right,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
+                    style: AppTypography.tabular(
+                      const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ),
@@ -860,11 +888,13 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     final amount = Text(
       CurrencyFormatter.formatRupiah(grandTotal),
       maxLines: 1,
-      style: TextStyle(
-        fontSize: dense ? 20 : (compact ? 26 : 30),
-        fontWeight: FontWeight.w900,
-        color: scheme.primary,
-        height: 1.1,
+      style: AppTypography.tabular(
+        TextStyle(
+          fontSize: dense ? 20 : (compact ? 26 : 30),
+          fontWeight: FontWeight.w800,
+          color: scheme.primary,
+          height: 1.1,
+        ),
       ),
     );
 
@@ -923,7 +953,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
               color: scheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: AppSpacing.xs),
           Align(
             alignment: Alignment.centerLeft,
             child: FittedBox(
@@ -932,15 +962,17 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             ),
           ),
           if (opSettings.enableTax) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               'Subtotal ${CurrencyFormatter.formatRupiah(subtotal)}  •  '
               'Pajak ${CurrencyFormatter.formatRupiah(taxAmount)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10,
-                color: scheme.onSurfaceVariant,
+              style: AppTypography.tabular(
+                TextStyle(
+                  fontSize: 10,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],
@@ -1055,59 +1087,65 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             ),
           ],
           if (_bayarController.text.isNotEmpty) ...[
-            SizedBox(height: dense ? 6 : 12),
+            SizedBox(height: dense ? AppSpacing.sm : AppSpacing.md),
             // KEMBALIAN ATAU PERINGATAN KURANG
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.symmetric(
-                horizontal: dense ? 10 : 12,
-                vertical: dense ? 6 : 8,
-              ),
-              decoration: BoxDecoration(
-                color:
-                    isKurang ? scheme.errorContainer : scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isKurang ? scheme.error : scheme.primary,
+            Builder(builder: (context) {
+              final semantic = AppSemanticColors.of(context);
+              return Container(
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: dense ? AppSpacing.xs : AppSpacing.sm,
                 ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      isKurang ? 'Uang kurang' : 'Kembalian',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: dense ? 12 : 13,
-                        fontWeight: FontWeight.bold,
-                        color: isKurang
-                            ? scheme.onErrorContainer
-                            : scheme.onPrimaryContainer,
-                      ),
-                    ),
+                decoration: BoxDecoration(
+                  color: isKurang
+                      ? scheme.errorContainer
+                      : semantic.successContainer,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                    color: isKurang ? scheme.error : semantic.success,
                   ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
                       child: Text(
-                        CurrencyFormatter.formatRupiah(kembalian.abs()),
+                        isKurang ? 'Uang kurang' : 'Kembalian',
                         maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: dense ? 14 : 16,
-                          fontWeight: FontWeight.w900,
+                          fontSize: dense ? 12 : 13,
+                          fontWeight: FontWeight.w700,
                           color: isKurang
                               ? scheme.onErrorContainer
-                              : scheme.onPrimaryContainer,
+                              : semantic.onSuccessContainer,
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          CurrencyFormatter.formatRupiah(kembalian.abs()),
+                          maxLines: 1,
+                          style: AppTypography.tabular(
+                            TextStyle(
+                              fontSize: dense ? 14 : 16,
+                              fontWeight: FontWeight.w800,
+                              color: isKurang
+                                  ? scheme.onErrorContainer
+                                  : semantic.onSuccessContainer,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
           ],
         ],
 
@@ -1162,33 +1200,42 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     required VoidCallback onTap,
     bool highlighted = false,
   }) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final unselectedBg = theme.brightness == Brightness.dark
+        ? scheme.surfaceContainerLow
+        : scheme.surfaceContainerLowest;
 
     return Expanded(
       child: Material(
         key: ValueKey('quickAmount_$label'),
-        color: highlighted
-            ? scheme.primaryContainer
-            : scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
+        color: highlighted ? scheme.primaryContainer : unselectedBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          side: BorderSide(
+            color: highlighted ? scheme.primary : scheme.outlineVariant,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
           child: Container(
-            height: 34,
+            height: 32,
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
                 label,
                 maxLines: 1,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: highlighted
-                      ? scheme.onPrimaryContainer
-                      : scheme.onSurfaceVariant,
+                style: AppTypography.tabular(
+                  TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: highlighted
+                        ? scheme.onPrimaryContainer
+                        : scheme.onSurface,
+                  ),
                 ),
               ),
             ),
@@ -1218,12 +1265,10 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     required bool isKurang,
     bool dense = false,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-
     return SizedBox(
       width: double.infinity,
       height: dense ? 44 : 52,
-      child: ElevatedButton.icon(
+      child: FilledButton.icon(
         onPressed: isKurang
             ? null
             : () => _processCheckout(
@@ -1234,17 +1279,15 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                   taxAmount: taxAmount,
                   uangDibayar: uangDibayar,
                 ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: scheme.primary,
-          foregroundColor: scheme.onPrimary,
+        style: FilledButton.styleFrom(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ),
         icon: const Icon(Icons.point_of_sale),
         label: const Text(
           'Selesaikan Transaksi',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
     );
@@ -1260,19 +1303,27 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
   }) async {
     if (_metodePembayaran == MetodePembayaran.tunai) {
       if (_bayarController.text.isEmpty) {
+        final semantic = AppSemanticColors.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Masukkan nominal uang yang dibayar!'),
-            backgroundColor: Colors.orange,
+          SnackBar(
+            content: Text(
+              'Masukkan nominal uang yang dibayar!',
+              style: TextStyle(color: semantic.onWarning),
+            ),
+            backgroundColor: semantic.warning,
           ),
         );
         return;
       }
       if (uangDibayar < grandTotal) {
+        final scheme = Theme.of(context).colorScheme;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Nominal uang kurang!'),
-            backgroundColor: Colors.red,
+          SnackBar(
+            content: Text(
+              'Nominal uang kurang!',
+              style: TextStyle(color: scheme.onError),
+            ),
+            backgroundColor: scheme.error,
           ),
         );
         return;

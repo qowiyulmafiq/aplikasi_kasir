@@ -22,7 +22,7 @@ class ProductImageWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool hasImage = imagePath != null && imagePath!.isNotEmpty;
-    
+
     Widget imageContent;
 
     if (hasImage) {
@@ -49,15 +49,16 @@ class ProductImageWidget extends StatelessWidget {
   }
 
   Widget _buildFallback(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: width,
       height: height,
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      color: scheme.surfaceContainerHigh,
       alignment: Alignment.center,
       child: Icon(
         Icons.image_outlined,
         size: 36,
-        color: Theme.of(context).colorScheme.outlineVariant,
+        color: scheme.onSurfaceVariant.withValues(alpha: 0.45),
       ),
     );
   }

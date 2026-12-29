@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/theme/app_theme.dart';
 import '../data/database/app_database.dart';
 import '../providers/operational_settings_provider.dart';
+import '../utils/currency_formatter.dart';
 import 'product_grid_card.dart';
 import 'product_image_widget.dart';
-import '../utils/currency_formatter.dart';
 
 class InventoryItemCard extends ConsumerWidget {
   final BarangData barang;
@@ -23,22 +24,30 @@ class InventoryItemCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!isGridMode) {
+      final theme = Theme.of(context);
+      final scheme = theme.colorScheme;
+      final cardSurface = theme.brightness == Brightness.dark
+          ? scheme.surfaceContainerLow
+          : scheme.surfaceContainerLowest;
+
       return Card(
-        elevation: 1,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        color: cardSurface,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: BorderSide(color: scheme.outlineVariant),
         ),
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(8.0),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
               children: [
                 if (showImage)
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                     child: SizedBox(
                       width: 60,
                       height: 60,
@@ -51,35 +60,43 @@ class InventoryItemCard extends ConsumerWidget {
                       ),
                     ),
                   ),
-                if (showImage) const SizedBox(width: 12),
+                if (showImage) const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         barang.nama,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        style: (theme.textTheme.titleSmall ??
+                                const TextStyle(fontSize: 14))
+                            .copyWith(fontWeight: FontWeight.w700),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         barang.kategori,
-                        style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        style: (theme.textTheme.labelSmall ??
+                                const TextStyle(fontSize: 11))
+                            .copyWith(color: scheme.onSurfaceVariant),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
                       _buildStockBadge(context, ref, barang),
                     ],
                   ),
                 ),
+                const SizedBox(width: AppSpacing.sm),
                 Text(
                   CurrencyFormatter.formatRupiah(barang.harga),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 14,
-                    color: Theme.of(context).colorScheme.primary,
+                  style: AppTypography.tabular(
+                    (theme.textTheme.titleSmall ??
+                            const TextStyle(fontSize: 14))
+                        .copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: scheme.primary,
+                    ),
                   ),
                 ),
               ],
@@ -99,38 +116,60 @@ class InventoryItemCard extends ConsumerWidget {
     );
   }
 
-  Widget _buildStockBadge(BuildContext context, WidgetRef ref, BarangData barang) {
+  Widget _buildStockBadge(
+    BuildContext context,
+    WidgetRef ref,
+    BarangData barang,
+  ) {
     final opSettings = ref.watch(operationalSettingsNotifierProvider);
     if (!opSettings.enableStockManagement) {
       return const SizedBox.shrink();
     }
 
-    Color color = Colors.green.shade700;
-    String text = 'Stok: ${barang.stok}';
+    final scheme = Theme.of(context).colorScheme;
+    final semantic = AppSemanticColors.of(context);
+
+    final Color bg;
+    final Color fg;
+    final Color border;
+    final String text;
+
     if (barang.stok <= 0) {
-      color = Colors.red.shade700;
+      bg = scheme.errorContainer;
+      fg = scheme.onErrorContainer;
+      border = scheme.error.withValues(alpha: 0.4);
       text = 'Stok: 0';
     } else if (barang.stok <= barang.stokMinimal) {
-      color = Colors.orange.shade800;
+      bg = semantic.warningContainer;
+      fg = semantic.onWarningContainer;
+      border = semantic.warning.withValues(alpha: 0.4);
+      text = 'Stok: ${barang.stok}';
+    } else {
+      bg = semantic.successContainer;
+      fg = semantic.onSuccessContainer;
+      border = semantic.success.withValues(alpha: 0.4);
       text = 'Stok: ${barang.stok}';
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 4,
-          ),
-        ],
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: border),
       ),
       child: Text(
         text,
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
+        style: AppTypography.tabular(
+          TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: fg,
+          ),
+        ),
       ),
     );
   }

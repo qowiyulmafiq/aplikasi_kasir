@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/layout/cashier_breakpoints.dart';
+import '../../core/theme/app_theme.dart';
 import '../../providers/inventory_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/system_settings_provider.dart';
@@ -119,30 +120,45 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           .updateSettings(cashierMode: !systemSettings.cashierMode);
     }
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final cardSurface = theme.brightness == Brightness.dark
+        ? scheme.surfaceContainerLow
+        : scheme.surfaceContainerLowest;
+
     final catalogColumn = Column(
       children: [
           // AREA SEARCH BAR & FILTER BUTTON
           Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.sm,
+            ),
             child: Row(
               children: [
                 Expanded(
                   child: SearchBar(
                     hintText: 'Cari produk kasir...',
-                    leading: Icon(Icons.search,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    leading: Icon(Icons.search, color: scheme.onSurfaceVariant),
                     elevation: const WidgetStatePropertyAll(0),
-                    backgroundColor: WidgetStatePropertyAll(
-                        Theme.of(context).colorScheme.surfaceContainerHighest),
+                    backgroundColor: WidgetStatePropertyAll(cardSurface),
+                    side: WidgetStatePropertyAll(
+                      BorderSide(color: scheme.outlineVariant),
+                    ),
+                    shape: WidgetStatePropertyAll(
+                      RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                    ),
                     padding: const WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 16.0)),
+                      EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                    ),
                     onChanged: (value) {
                       ref.read(posSearchQueryProvider.notifier).state = value;
                     },
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 IconButton.filledTonal(
                   onPressed: () {
                     CategoryQuickPickerSheet.show(
@@ -167,16 +183,16 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
           // AREA FILTER KATEGORI
           SizedBox(
-            height: 50,
+            height: 48,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
               itemCount: kategoriOptions.length,
               itemBuilder: (context, index) {
                 final kategori = kategoriOptions[index];
 
                 return Padding(
-                  padding: const EdgeInsets.only(right: 8.0),
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
                   child: AppChoiceChip(
                     label: kategori,
                     selected: selectedCategory == kategori,
@@ -242,16 +258,20 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                           ? cart[cartItemIndex].kuantitas
                           : 0;
 
+                      final isSelected = quantityInCart > 0;
                       return Card(
-                        elevation: 1,
+                        elevation: 0,
+                        margin: EdgeInsets.zero,
+                        color:
+                            isSelected ? scheme.primaryContainer : cardSurface,
                         clipBehavior: Clip.antiAlias,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                           side: BorderSide(
-                            color: quantityInCart > 0
-                                ? Theme.of(context).colorScheme.primary
-                                : Theme.of(context).colorScheme.outlineVariant,
-                            width: quantityInCart > 0 ? 2 : 1,
+                            color: isSelected
+                                ? scheme.primary
+                                : scheme.outlineVariant,
+                            width: isSelected ? 1.5 : 1,
                           ),
                         ),
                         child: InkWell(
@@ -259,12 +279,13 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                             addBarangToCart(context, ref, barang);
                           },
                           child: Padding(
-                            padding: const EdgeInsets.all(8.0),
+                            padding: const EdgeInsets.all(AppSpacing.md),
                             child: Row(
                               children: [
                                 if (systemSettings.showItemImage)
                                   ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius:
+                                        BorderRadius.circular(AppRadius.sm),
                                     child: SizedBox(
                                       width: 60,
                                       height: 60,
@@ -278,7 +299,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                     ),
                                   ),
                                 if (systemSettings.showItemImage)
-                                  const SizedBox(width: 12),
+                                  const SizedBox(width: AppSpacing.md),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -286,21 +307,26 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                     children: [
                                       Text(
                                         barang.nama,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14,
+                                        style: (theme.textTheme.titleSmall ??
+                                                const TextStyle(fontSize: 14))
+                                            .copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: isSelected
+                                              ? scheme.onPrimaryContainer
+                                              : scheme.onSurface,
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
-                                      const SizedBox(height: 4),
+                                      const SizedBox(height: AppSpacing.xs),
                                       Text(
                                         barang.kategori,
                                         style: TextStyle(
                                           fontSize: 11,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
+                                          color: isSelected
+                                              ? scheme.onPrimaryContainer
+                                                  .withValues(alpha: 0.8)
+                                              : scheme.onSurfaceVariant,
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -308,22 +334,25 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                     ],
                                   ),
                                 ),
+                                const SizedBox(width: AppSpacing.sm),
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     Text(
                                       CurrencyFormatter.formatRupiah(
                                           barang.harga),
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 13,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
+                                      style: AppTypography.tabular(
+                                        TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13,
+                                          color: isSelected
+                                              ? scheme.onPrimaryContainer
+                                              : scheme.primary,
+                                        ),
                                       ),
                                     ),
-                                    const SizedBox(height: 8),
-                                    if (quantityInCart > 0)
+                                    const SizedBox(height: AppSpacing.sm),
+                                    if (isSelected)
                                       ProductQtyBadge(quantity: quantityInCart)
                                     else
                                       SizedBox(
@@ -333,9 +362,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                           child: Icon(
                                             Icons.add_shopping_cart,
                                             size: 20,
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .primary,
+                                            color: scheme.primary,
                                           ),
                                         ),
                                       ),
@@ -387,17 +414,15 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           // PERSISTENT BOTTOM CART BAR (Hanya untuk tampilan non-split / ponsel)
           if (!isTabletSplit && cart.isNotEmpty)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.md,
+              ),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                boxShadow: [
-                  BoxShadow(
-                    color:
-                        Theme.of(context).shadowColor.withValues(alpha: 0.08),
-                    blurRadius: 10,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
+                color: cardSurface,
+                border: Border(
+                  top: BorderSide(color: scheme.outlineVariant),
+                ),
               ),
               child: SafeArea(
                 top: false,
@@ -412,40 +437,41 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                             '$totalItemsInCart Item di Keranjang',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
                           Text(
                             CurrencyFormatter.formatRupiah(
                                 cartNotifier.getGrandTotal(opSettings)),
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                              color: Theme.of(context).colorScheme.primary,
+                            style: AppTypography.tabular(
+                              TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: scheme.primary,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    ElevatedButton.icon(
+                    FilledButton.icon(
                       onPressed: () => _showCartBottomSheet(context),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.primary,
-                        foregroundColor:
-                            Theme.of(context).colorScheme.onPrimary,
+                      style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 12),
+                          horizontal: AppSpacing.lg,
+                          vertical: AppSpacing.md,
+                        ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
                       ),
                       icon: const Icon(Icons.shopping_bag_outlined),
                       label: const Text(
                         'Lihat Keranjang',
                         style: TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.bold),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -464,11 +490,12 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Kasir',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Kasir'),
         elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
         actions: [
           if (isTabletSplit)
             Tooltip(

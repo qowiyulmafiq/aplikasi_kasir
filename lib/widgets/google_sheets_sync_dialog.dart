@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/layout/cashier_breakpoints.dart';
+import '../core/theme/app_theme.dart';
 import '../providers/google_sheets_provider.dart';
 import '../services/google_sheets_service.dart';
 import 'custom_text_field.dart';
@@ -68,12 +69,16 @@ class _GoogleSheetsSyncDialogState
   }
 
   void _copyTemplateCode() {
+    final semantic = AppSemanticColors.of(context);
     Clipboard.setData(
         const ClipboardData(text: GoogleSheetsService.appsScriptTemplate));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Kode Apps Script berhasil disalin ke Clipboard!'),
-        backgroundColor: Colors.green,
+      SnackBar(
+        content: Text(
+          'Kode Apps Script berhasil disalin ke Clipboard!',
+          style: TextStyle(color: semantic.onSuccess),
+        ),
+        backgroundColor: semantic.success,
       ),
     );
   }
@@ -88,10 +93,17 @@ class _GoogleSheetsSyncDialogState
 
     if (!mounted) return;
 
+    final scheme = Theme.of(context).colorScheme;
+    final semantic = AppSemanticColors.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(result.message),
-        backgroundColor: result.success ? Colors.green : Colors.red,
+        content: Text(
+          result.message,
+          style: TextStyle(
+            color: result.success ? semantic.onSuccess : scheme.onError,
+          ),
+        ),
+        backgroundColor: result.success ? semantic.success : scheme.error,
       ),
     );
 
@@ -108,14 +120,28 @@ class _GoogleSheetsSyncDialogState
     final isDialog = widget.isDialog;
     final bottomInset = isDialog ? 0.0 : MediaQuery.of(context).viewInsets.bottom;
 
+    final containerColor = theme.brightness == Brightness.dark
+        ? (isDialog
+            ? colorScheme.surfaceContainer
+            : colorScheme.surfaceContainerLow)
+        : colorScheme.surfaceContainerLowest;
+
     return Container(
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: containerColor,
+        border: isDialog ? Border.all(color: colorScheme.outlineVariant) : null,
         borderRadius: isDialog
-            ? BorderRadius.circular(20)
-            : const BorderRadius.vertical(top: Radius.circular(20)),
+            ? BorderRadius.circular(AppRadius.lg)
+            : const BorderRadius.vertical(
+                top: Radius.circular(AppRadius.xl),
+              ),
       ),
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottomInset),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg + bottomInset,
+      ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -186,7 +212,7 @@ class _GoogleSheetsSyncDialogState
                 side: BorderSide(color: colorScheme.outlineVariant),
               ),
               child: Padding(
-                padding: const EdgeInsets.all(14.0),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -313,13 +339,11 @@ class _GoogleSheetsSyncDialogState
             SizedBox(
               width: double.infinity,
               height: 56,
-              child: ElevatedButton.icon(
+              child: FilledButton.icon(
                 onPressed: syncState.isSyncing ? null : _handleSaveAndSync,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colorScheme.primary,
-                  foregroundColor: colorScheme.onPrimary,
+                style: FilledButton.styleFrom(
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                 ),
                 icon: syncState.isSyncing
@@ -336,7 +360,7 @@ class _GoogleSheetsSyncDialogState
                   syncState.isSyncing
                       ? 'Menyinkronkan Data...'
                       : 'Simpan & Sinkronkan Sekarang',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),

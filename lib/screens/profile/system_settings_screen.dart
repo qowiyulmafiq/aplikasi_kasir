@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/layout/cashier_breakpoints.dart';
+import '../../core/theme/app_theme.dart';
 import '../../providers/system_settings_provider.dart';
 import '../../widgets/section_header.dart';
 
@@ -14,10 +15,15 @@ class SystemSettingsScreen extends ConsumerWidget {
     final settings = ref.watch(systemSettingsNotifierProvider);
     final notifier = ref.read(systemSettingsNotifierProvider.notifier);
 
+    final semantic = AppSemanticColors.of(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sistem & Tampilan'),
         elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -31,8 +37,6 @@ class SystemSettingsScreen extends ConsumerWidget {
           const SectionHeader(title: 'Tema Aplikasi'),
           Card(
             margin: const EdgeInsets.only(bottom: 24),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
@@ -81,8 +85,6 @@ class SystemSettingsScreen extends ConsumerWidget {
           const SectionHeader(title: 'Tampilan Katalog'),
           Card(
             margin: const EdgeInsets.only(bottom: 24),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Column(
               children: [
                 Padding(
@@ -96,7 +98,7 @@ class SystemSettingsScreen extends ConsumerWidget {
                           children: [
                             const Text('Gaya Tata Letak',
                                 style: TextStyle(fontSize: 16)),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 4),
                             Text('Ubah cara barang ditampilkan',
                                 style: TextStyle(
                                     fontSize: 12,
@@ -162,14 +164,15 @@ class SystemSettingsScreen extends ConsumerWidget {
           const SectionHeader(title: 'Sistem & Pemeliharaan'),
           Card(
             margin: const EdgeInsets.only(bottom: 24),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Column(
               children: [
                 ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: Colors.green.withValues(alpha: 0.2),
-                    child: const Icon(Icons.sync_alt, color: Colors.green),
+                    backgroundColor: semantic.successContainer,
+                    child: Icon(
+                      Icons.sync_alt,
+                      color: semantic.onSuccessContainer,
+                    ),
                   ),
                   title: const Text('Sinkronisasi Google Sheets'),
                   subtitle: const Text('Sinkronkan barang ke Google Spreadsheet'),

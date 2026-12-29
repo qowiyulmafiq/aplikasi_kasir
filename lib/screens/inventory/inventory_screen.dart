@@ -3,23 +3,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 
+import '../../core/theme/app_theme.dart';
+import '../../providers/category_provider.dart';
+import '../../providers/google_sheets_provider.dart';
 import '../../providers/inventory_provider.dart';
 import '../../providers/system_settings_provider.dart';
 import '../../services/excel_import_service.dart';
-import '../../widgets/inventory_item_card.dart';
-import '../../widgets/product_grid_card.dart';
-
-import '../../providers/category_provider.dart';
-import '../../providers/google_sheets_provider.dart';
+import '../../widgets/app_choice_chip.dart';
 import '../../widgets/category_management_sheet.dart';
 import '../../widgets/category_quick_picker_sheet.dart';
-import '../../widgets/app_choice_chip.dart';
+import '../../widgets/inventory_item_card.dart';
+import '../../widgets/product_grid_card.dart';
 
 class InventoryScreen extends ConsumerWidget {
   const InventoryScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final semantic = AppSemanticColors.of(context);
+    final cardSurface = theme.brightness == Brightness.dark
+        ? scheme.surfaceContainerLow
+        : scheme.surfaceContainerLowest;
+
     final inventoryState = ref.watch(filteredInventoryProvider);
 
     // Membaca status pencarian, kategori, dan urutan saat ini khusus Inventaris
@@ -29,17 +36,17 @@ class InventoryScreen extends ConsumerWidget {
     final systemSettings = ref.watch(systemSettingsNotifierProvider);
     final kategoriOptions = ref.watch(categoryNamesProvider);
 
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Inventaris',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Inventaris'),
         elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.sync_alt, color: Colors.green),
+            icon: Icon(Icons.sync_alt, color: semantic.success),
             tooltip: 'Sync Google Sheets',
             onPressed: () => _handleQuickSync(context, ref),
           ),
@@ -48,14 +55,14 @@ class InventoryScreen extends ConsumerWidget {
             tooltip: 'Kelola Kategori',
             onPressed: () => CategoryManagementSheet.show(context),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
         ],
       ),
       floatingActionButton: SpeedDial(
         icon: Icons.add,
         activeIcon: Icons.close,
-        spacing: 12,
-        spaceBetweenChildren: 8,
+        spacing: AppSpacing.md,
+        spaceBetweenChildren: AppSpacing.sm,
         children: [
           SpeedDialChild(
             child: const Icon(Icons.edit),
@@ -80,28 +87,36 @@ class InventoryScreen extends ConsumerWidget {
         children: [
           // AREA SEARCH BAR & FILTER BUTTON
           Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.sm,
+            ),
             child: Row(
               children: [
                 Expanded(
                   child: SearchBar(
                     hintText: 'Cari nama barang...',
-                    leading: Icon(Icons.search,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    leading: Icon(Icons.search, color: scheme.onSurfaceVariant),
                     elevation: const WidgetStatePropertyAll(0),
-                    backgroundColor: WidgetStatePropertyAll(Theme.of(context)
-                        .colorScheme
-                        .surfaceContainerHighest),
+                    backgroundColor: WidgetStatePropertyAll(cardSurface),
+                    side: WidgetStatePropertyAll(
+                      BorderSide(color: scheme.outlineVariant),
+                    ),
+                    shape: WidgetStatePropertyAll(
+                      RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                    ),
                     padding: const WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 16.0)),
+                      EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                    ),
                     onChanged: (value) {
                       ref.read(inventorySearchQueryProvider.notifier).state =
                           value;
                     },
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 IconButton.filledTonal(
                   onPressed: () {
                     CategoryQuickPickerSheet.show(
@@ -129,16 +144,16 @@ class InventoryScreen extends ConsumerWidget {
 
           // AREA FILTER KATEGORI (Scroll Horizontal)
           SizedBox(
-            height: 50,
+            height: 48,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
               itemCount: kategoriOptions.length,
               itemBuilder: (context, index) {
                 final kategori = kategoriOptions[index];
 
                 return Padding(
-                  padding: const EdgeInsets.only(right: 8.0),
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
                   child: AppChoiceChip(
                     label: kategori,
                     selected: selectedCategory == kategori,
@@ -171,18 +186,18 @@ class InventoryScreen extends ConsumerWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                            searchQuery.isNotEmpty ||
-                                    selectedCategory != 'Semua'
-                                ? Icons.search_off
-                                : Icons.inventory_2_outlined,
-                            size: 80,
-                            color: Theme.of(context).colorScheme.outlineVariant),
-                        const SizedBox(height: 16),
+                          searchQuery.isNotEmpty || selectedCategory != 'Semua'
+                              ? Icons.search_off
+                              : Icons.inventory_2_outlined,
+                          size: 80,
+                          color: scheme.outlineVariant,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
                         Text(
                           searchQuery.isNotEmpty || selectedCategory != 'Semua'
                               ? 'Barang tidak ditemukan.'
                               : 'Belum ada barang di inventaris.',
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          style: TextStyle(color: scheme.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -191,9 +206,10 @@ class InventoryScreen extends ConsumerWidget {
 
                 if (systemSettings.posLayoutMode == 'list') {
                   return ListView.separated(
-                    padding: const EdgeInsets.all(16.0),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     itemCount: daftarBarang.length,
-                    separatorBuilder: (context, index) => const SizedBox(height: 8),
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: AppSpacing.sm),
                     itemBuilder: (context, index) {
                       final barang = daftarBarang[index];
                       return InventoryItemCard(
@@ -210,7 +226,7 @@ class InventoryScreen extends ConsumerWidget {
 
                 // Tampilan jika data tersedia (Grid)
                 return GridView.builder(
-                  padding: const EdgeInsets.all(16.0),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
                   gridDelegate: ProductGridCard.gridDelegate(
                     showImage: systemSettings.showItemImage,
                   ),
@@ -241,13 +257,18 @@ class InventoryScreen extends ConsumerWidget {
     final result = await ExcelImportService.pickAndParseExcel();
 
     if (!context.mounted) return;
+    final scheme = Theme.of(context).colorScheme;
+    final semantic = AppSemanticColors.of(context);
 
     if (result.error != null) {
       if (result.error != 'Pemilihan file dibatalkan.') {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result.error!),
-            backgroundColor: Colors.red,
+            content: Text(
+              result.error!,
+              style: TextStyle(color: scheme.onError),
+            ),
+            backgroundColor: scheme.error,
           ),
         );
       }
@@ -257,56 +278,62 @@ class InventoryScreen extends ConsumerWidget {
     // Dialog Konfirmasi sebelum Batch Insert
     final bool? confirm = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.file_upload, color: Colors.green),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Konfirmasi Impor',
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Ditemukan ${result.sukses} barang valid dari file Excel.',
-              style: const TextStyle(fontSize: 16),
-            ),
-            if (result.dilewati > 0) ...[
-              const SizedBox(height: 6),
-              Text(
-                '${result.dilewati} baris dilewati (kosong / header / data tidak valid).',
-                style: TextStyle(color: Colors.orange.shade800, fontSize: 13),
+      builder: (ctx) {
+        final dialogSemantic = AppSemanticColors.of(ctx);
+        return AlertDialog(
+          title: Row(
+            children: [
+              Icon(Icons.file_upload, color: dialogSemantic.success),
+              const SizedBox(width: AppSpacing.sm),
+              const Expanded(
+                child: Text(
+                  'Konfirmasi Impor',
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
-            const SizedBox(height: 16),
-            const Text(
-              'Apakah Anda yakin ingin menambahkan data ini ke inventaris?',
-              style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Ditemukan ${result.sukses} barang valid dari file Excel.',
+                style: const TextStyle(fontSize: 16),
+              ),
+              if (result.dilewati > 0) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  '${result.dilewati} baris dilewati (kosong / header / data tidak valid).',
+                  style: TextStyle(
+                    color: dialogSemantic.warning,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              const Text(
+                'Apakah Anda yakin ingin menambahkan data ini ke inventaris?',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: dialogSemantic.success,
+                foregroundColor: dialogSemantic.onSuccess,
+              ),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Impor Sekarang'),
             ),
           ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Impor Sekarang'),
-          ),
-        ],
-      ),
+        );
+      },
     );
 
     if (confirm == true && context.mounted) {
@@ -317,8 +344,10 @@ class InventoryScreen extends ConsumerWidget {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                  'Berhasil mengimpor ${result.sukses} barang ke inventaris!'),
-              backgroundColor: Colors.green,
+                'Berhasil mengimpor ${result.sukses} barang ke inventaris!',
+                style: TextStyle(color: semantic.onSuccess),
+              ),
+              backgroundColor: semantic.success,
             ),
           );
         }
@@ -326,8 +355,11 @@ class InventoryScreen extends ConsumerWidget {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Gagal menyimpan data ke database: $e'),
-              backgroundColor: Colors.red,
+              content: Text(
+                'Gagal menyimpan data ke database: $e',
+                style: TextStyle(color: scheme.onError),
+              ),
+              backgroundColor: scheme.error,
             ),
           );
         }
@@ -336,12 +368,17 @@ class InventoryScreen extends ConsumerWidget {
   }
 
   Future<void> _handleQuickSync(BuildContext context, WidgetRef ref) async {
+    final scheme = Theme.of(context).colorScheme;
+    final semantic = AppSemanticColors.of(context);
     final syncState = ref.read(googleSheetsSyncProvider);
     if (syncState.webAppUrl.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('URL Google Sheets belum diatur. Silakan atur di menu Pengaturan -> Sistem & Tampilan.'),
-          backgroundColor: Colors.orange,
+        SnackBar(
+          content: Text(
+            'URL Google Sheets belum diatur. Silakan atur di menu Pengaturan -> Sistem & Tampilan.',
+            style: TextStyle(color: semantic.onWarning),
+          ),
+          backgroundColor: semantic.warning,
         ),
       );
       return;
@@ -360,11 +397,14 @@ class InventoryScreen extends ConsumerWidget {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(result.message),
-        backgroundColor: result.success ? Colors.green : Colors.red,
+        content: Text(
+          result.message,
+          style: TextStyle(
+            color: result.success ? semantic.onSuccess : scheme.onError,
+          ),
+        ),
+        backgroundColor: result.success ? semantic.success : scheme.error,
       ),
     );
   }
 }
-
-

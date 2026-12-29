@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
 import '../data/database/app_database.dart';
 import '../utils/currency_formatter.dart';
 import 'product_image_widget.dart';
@@ -10,9 +11,9 @@ class ProductGridCard extends StatelessWidget {
   static const double maxCrossAxisExtent = 190;
   static const double cardHeight = 204;
   static const double compactCardHeight = 108;
-  static const double spacing = 12;
+  static const double spacing = AppSpacing.md;
   static const double imageHeight = 100;
-  static const double borderRadius = 12;
+  static const double borderRadius = AppRadius.md;
 
   static SliverGridDelegateWithMaxCrossAxisExtent gridDelegate({
     required bool showImage,
@@ -48,13 +49,17 @@ class ProductGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final defaultCardColor = theme.brightness == Brightness.dark
+        ? scheme.surfaceContainerLow
+        : scheme.surfaceContainerLowest;
 
     return Card(
       elevation: 0,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      color: isSelected ? scheme.primaryContainer : scheme.surface,
+      color: isSelected ? scheme.primaryContainer : defaultCardColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(borderRadius),
         side: BorderSide(
@@ -89,8 +94,8 @@ class ProductGridCard extends StatelessWidget {
                         ),
                         if (topLeftOverlay != null)
                           Positioned(
-                            top: 6,
-                            left: 6,
+                            top: AppSpacing.sm,
+                            left: AppSpacing.sm,
                             child: IgnorePointer(child: topLeftOverlay!),
                           ),
                       ],
@@ -98,7 +103,7 @@ class ProductGridCard extends StatelessWidget {
                   ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpacing.md),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -106,13 +111,18 @@ class ProductGridCard extends StatelessWidget {
                           barang.nama,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: (theme.textTheme.titleSmall ??
+                                  const TextStyle(fontSize: 14))
+                              .copyWith(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                             height: 1.15,
+                            color: isSelected
+                                ? scheme.onPrimaryContainer
+                                : scheme.onSurface,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpacing.xs),
                         Row(
                           children: [
                             Expanded(
@@ -120,9 +130,15 @@ class ProductGridCard extends StatelessWidget {
                                 barang.kategori,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
+                                style: (theme.textTheme.labelSmall ??
+                                        const TextStyle(fontSize: 11))
+                                    .copyWith(
                                   fontSize: 11,
-                                  color: scheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w500,
+                                  color: isSelected
+                                      ? scheme.onPrimaryContainer
+                                          .withValues(alpha: 0.8)
+                                      : scheme.onSurfaceVariant,
                                 ),
                               ),
                             ),
@@ -139,16 +155,22 @@ class ProductGridCard extends StatelessWidget {
                                 child: Text(
                                   CurrencyFormatter.formatRupiah(barang.harga),
                                   maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: scheme.primary,
+                                  style: AppTypography.tabular(
+                                    (theme.textTheme.titleSmall ??
+                                            const TextStyle(fontSize: 14))
+                                        .copyWith(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: isSelected
+                                          ? scheme.onPrimaryContainer
+                                          : scheme.primary,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                             if (priceTrailing != null) ...[
-                              const SizedBox(width: 4),
+                              const SizedBox(width: AppSpacing.xs),
                               priceTrailing!,
                             ],
                           ],
@@ -162,8 +184,8 @@ class ProductGridCard extends StatelessWidget {
           ),
           if (topRightOverlay != null)
             Positioned(
-              top: 8,
-              right: 8,
+              top: AppSpacing.sm,
+              right: AppSpacing.sm,
               child: IgnorePointer(child: topRightOverlay!),
             ),
         ],
@@ -191,16 +213,16 @@ class ProductQtyBadge extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: dense ? 6 : 8,
-        vertical: dense ? 2 : 3,
+        horizontal: AppSpacing.sm,
+        vertical: dense ? 2 : AppSpacing.xs,
       ),
       decoration: BoxDecoration(
         color: scheme.primary,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.full),
         border: Border.all(color: scheme.surface, width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
+            color: scheme.shadow.withValues(alpha: 0.22),
             blurRadius: 4,
             offset: const Offset(0, 1),
           ),
@@ -208,10 +230,12 @@ class ProductQtyBadge extends StatelessWidget {
       ),
       child: Text(
         '$quantity',
-        style: TextStyle(
-          color: scheme.onPrimary,
-          fontSize: dense ? 10 : 12,
-          fontWeight: FontWeight.w800,
+        style: AppTypography.tabular(
+          TextStyle(
+            color: scheme.onPrimary,
+            fontSize: dense ? 10 : 12,
+            fontWeight: FontWeight.w800,
+          ),
         ),
       ),
     );

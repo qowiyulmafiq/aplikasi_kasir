@@ -512,7 +512,7 @@ void main() {
         tester.getRect(find.byType(SegmentedButton<MetodePembayaran>));
     final cashFieldRect = tester.getRect(find.byType(TextFormField));
     final confirmRect = tester
-        .getRect(find.widgetWithText(ElevatedButton, 'Selesaikan Transaksi'));
+        .getRect(find.widgetWithText(FilledButton, 'Selesaikan Transaksi'));
 
     expect(itemRowRect.left - sheetRect.left, closeTo(20, 0.5));
     expect(sheetRect.right - itemRowRect.right, closeTo(20, 0.5));

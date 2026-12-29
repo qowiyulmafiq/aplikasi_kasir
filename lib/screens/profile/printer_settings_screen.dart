@@ -162,6 +162,10 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
       appBar: AppBar(
         title: const Text('Pengaturan Printer'),
         elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -173,13 +177,10 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
               children: [
           const SectionHeader(title: 'Printer Terpilih'),
           _buildSelectedCard(selectedPrinter, scheme),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           const SectionHeader(title: 'Printer Bluetooth'),
           Card(
             margin: const EdgeInsets.only(bottom: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
             child: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
@@ -233,9 +234,6 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
           const SectionHeader(title: 'Printer USB'),
           Card(
             margin: const EdgeInsets.only(bottom: 24),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
             child: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
@@ -297,9 +295,6 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
   Widget _buildSelectedCard(PrinterDevice? selected, ColorScheme scheme) {
     return Card(
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: selected == null
@@ -344,7 +339,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 4),
                             Text(
                               _deviceAddressLabel(selected),
                               style: TextStyle(
@@ -365,7 +360,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                   const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
-                    height: 46,
+                    height: 48,
                     child: FilledButton.icon(
                       onPressed: _testing ? null : () => _testPrint(selected),
                       icon: _testing

@@ -53,6 +53,10 @@ class _OperationalSettingsScreenState
       appBar: AppBar(
         title: const Text('Pengaturan Operasional'),
         elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -66,9 +70,6 @@ class _OperationalSettingsScreenState
           const SectionHeader(title: 'Pajak & Biaya Transaksi'),
           Card(
             margin: const EdgeInsets.only(bottom: 24),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
             child: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
@@ -156,9 +157,6 @@ class _OperationalSettingsScreenState
           const SectionHeader(title: 'Manajemen Stok'),
           Card(
             margin: const EdgeInsets.only(bottom: 24),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
             child: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
@@ -219,9 +217,6 @@ class _OperationalSettingsScreenState
           const SectionHeader(title: 'Pencetakan Struk'),
           Card(
             margin: const EdgeInsets.only(bottom: 24),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
             child: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/theme/app_theme.dart';
+
 import '../providers/printer_settings_provider.dart';
 import '../providers/receipt_print_provider.dart';
 import '../providers/store_settings_provider.dart';
@@ -139,20 +141,18 @@ class _TransactionSuccessDialogState
     ref.watch(printerSettingsNotifierProvider);
     ref.watch(storeSettingsNotifierProvider);
     final scheme = Theme.of(context).colorScheme;
+    final semantic = AppSemanticColors.of(context);
     final taxLabel = widget.taxPercentage.toStringAsFixed(
       widget.taxPercentage.truncateToDouble() == widget.taxPercentage ? 0 : 1,
     );
 
     return AlertDialog(
       scrollable: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      title: const Row(
+      title: Row(
         children: [
-          Icon(Icons.check_circle, color: Colors.green, size: 28),
-          SizedBox(width: 8),
-          Flexible(child: Text('Transaksi Berhasil!')),
+          Icon(Icons.check_circle, color: semantic.success, size: 28),
+          const SizedBox(width: AppSpacing.sm),
+          const Flexible(child: Text('Transaksi Berhasil!')),
         ],
       ),
       content: Column(
@@ -161,55 +161,66 @@ class _TransactionSuccessDialogState
         children: [
           const Text(
             'Detail Transaksi:',
-            style: TextStyle(fontWeight: FontWeight.bold),
+            style: TextStyle(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('Metode:'),
               Text(
                 _isCash ? 'Tunai' : 'QRIS / Transfer',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ],
           ),
           if (widget.enableTax) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text('Subtotal:'),
-                Text(CurrencyFormatter.formatRupiah(widget.subtotal)),
+                Text(
+                  CurrencyFormatter.formatRupiah(widget.subtotal),
+                  style: AppTypography.tabular(const TextStyle()),
+                ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text('Pajak ($taxLabel%):'),
-                Text(CurrencyFormatter.formatRupiah(widget.taxAmount)),
+                Text(
+                  CurrencyFormatter.formatRupiah(widget.taxAmount),
+                  style: AppTypography.tabular(const TextStyle()),
+                ),
               ],
             ),
           ],
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('Total:'),
               Text(
                 CurrencyFormatter.formatRupiah(widget.grandTotal),
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: AppTypography.tabular(
+                  const TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ],
           ),
           if (_isCash) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text('Dibayar:'),
-                Text(CurrencyFormatter.formatRupiah(widget.nominalBayar)),
+                Text(
+                  CurrencyFormatter.formatRupiah(widget.nominalBayar),
+                  style: AppTypography.tabular(const TextStyle()),
+                ),
               ],
             ),
             const Divider(height: 16),
@@ -218,14 +229,16 @@ class _TransactionSuccessDialogState
               children: [
                 const Text(
                   'Kembalian:',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                 ),
                 Text(
                   CurrencyFormatter.formatRupiah(widget.kembalian),
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: scheme.primary,
+                  style: AppTypography.tabular(
+                    TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: semantic.success,
+                    ),
                   ),
                 ),
               ],
@@ -271,12 +284,8 @@ class _TransactionSuccessDialogState
           icon: const Icon(Icons.print_outlined, size: 18),
           label: const Text('Cetak Struk'),
         ),
-        ElevatedButton(
+        FilledButton(
           onPressed: () => Navigator.pop(context),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: scheme.primary,
-            foregroundColor: scheme.onPrimary,
-          ),
           child: const Text('Selesai'),
         ),
       ],

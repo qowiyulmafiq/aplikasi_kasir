@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/layout/cashier_breakpoints.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/database/app_database.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/history_provider.dart';
@@ -157,11 +158,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Riwayat Transaksi',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Riwayat Transaksi'),
         elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: isWide
           ? LayoutBuilder(
@@ -223,7 +225,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.lg),
               OutlinedButton.icon(
                 onPressed: _resetSearch,
                 icon: const Icon(Icons.refresh, size: 18),
@@ -298,10 +300,21 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     required String omzetLabel,
     required PaymentBreakdown breakdown,
   }) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final semantic = AppSemanticColors.of(context);
+    final cardSurface = theme.brightness == Brightness.dark
+        ? scheme.surfaceContainerLow
+        : scheme.surfaceContainerLowest;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      color: scheme.primary.withValues(alpha: 0.08),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        border: Border(
+          bottom: BorderSide(color: scheme.outlineVariant),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -313,35 +326,38 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   context,
                   omzetLabel,
                   CurrencyFormatter.formatRupiah(revenue),
-                  Icons.monetization_on,
-                  Colors.green,
+                  Icons.monetization_on_outlined,
+                  semantic.success,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 flex: 2,
                 child: _buildSummaryCard(
                   context,
                   'Transaksi Aktif',
                   count.toString(),
-                  Icons.receipt_long,
-                  Colors.blue,
+                  Icons.receipt_long_outlined,
+                  semantic.info,
                 ),
               ),
             ],
           ),
           if (breakdown.hasAny) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
               decoration: BoxDecoration(
-                color: scheme.surface,
-                borderRadius: BorderRadius.circular(10),
+                color: cardSurface,
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 border: Border.all(color: scheme.outlineVariant),
               ),
               child: Wrap(
-                spacing: 12,
-                runSpacing: 4,
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.xs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _buildPaymentMetric(
@@ -382,14 +398,16 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 14, color: scheme.onSurfaceVariant),
-        const SizedBox(width: 4),
+        const SizedBox(width: AppSpacing.xs),
         Text(
           '$label: ',
           style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
         ),
         Text(
           CurrencyFormatter.formatRupiah(amount),
-          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+          style: AppTypography.tabular(
+            const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+          ),
         ),
       ],
     );
@@ -402,12 +420,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     IconData icon,
     Color color,
   ) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final cardSurface = theme.brightness == Brightness.dark
+        ? scheme.surfaceContainerLow
+        : scheme.surfaceContainerLowest;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(12),
+        color: cardSurface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
@@ -416,7 +439,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           Row(
             children: [
               Icon(icon, color: color, size: 18),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   title,
@@ -427,14 +450,16 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
               value,
               maxLines: 1,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              style: AppTypography.tabular(
+                const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
             ),
           ),
         ],
@@ -447,9 +472,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     DateFilter currentFilter,
     DateTimeRange? customRange,
   ) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final cardSurface = theme.brightness == Brightness.dark
+        ? scheme.surfaceContainerLow
+        : scheme.surfaceContainerLowest;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -469,14 +504,20 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             onPressed: _resetSearch,
                           )
                         : null,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.md,
+                    ),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderSide: BorderSide(color: scheme.outlineVariant),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderSide: BorderSide(color: scheme.outlineVariant),
                     ),
                     filled: true,
-                    fillColor: scheme.surfaceContainerHighest,
+                    fillColor: cardSurface,
                   ),
                   onChanged: (value) {
                     setState(() {});
@@ -484,12 +525,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   },
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: scheme.surface,
-                  borderRadius: BorderRadius.circular(12),
+                  color: cardSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(color: scheme.outlineVariant),
                 ),
                 child: DropdownButtonHideUnderline(
@@ -541,7 +582,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ],
           ),
           if (currentFilter == DateFilter.custom && customRange != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.sm),
             Align(
               alignment: Alignment.centerLeft,
               child: ActionChip(
@@ -564,7 +605,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final scheme = Theme.of(context).colorScheme;
     final daySubtotal = group.activeSubtotal;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.sm,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -579,13 +625,15 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Text(
             CurrencyFormatter.formatRupiah(daySubtotal),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: scheme.primary,
+            style: AppTypography.tabular(
+              TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: scheme.primary,
+              ),
             ),
           ),
         ],
@@ -596,16 +644,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Widget _buildStatusBadge(BuildContext context, String status) {
     final isCancelled = status == 'dibatalkan';
     final scheme = Theme.of(context).colorScheme;
-    final bg = isCancelled
-        ? scheme.errorContainer
-        : Colors.green.withValues(alpha: 0.14);
-    final fg = isCancelled ? scheme.onErrorContainer : Colors.green.shade700;
+    final semantic = AppSemanticColors.of(context);
+    final bg = isCancelled ? scheme.errorContainer : semantic.successContainer;
+    final fg =
+        isCancelled ? scheme.onErrorContainer : semantic.onSuccessContainer;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Text(
         isCancelled ? 'Dibatalkan' : 'Selesai',
@@ -624,26 +675,28 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     required bool isWide,
     required bool isSelected,
   }) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final isCancelled = !isTransactionActive(trx);
+    final defaultCardSurface = theme.brightness == Brightness.dark
+        ? scheme.surfaceContainerLow
+        : scheme.surfaceContainerLowest;
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       elevation: 0,
       color: isSelected
           ? scheme.primaryContainer
-          : (isCancelled
-              ? scheme.surfaceContainerLow
-              : scheme.surfaceContainerLowest),
+          : (isCancelled ? scheme.surfaceContainerLow : defaultCardSurface),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         side: BorderSide(
           color: isSelected ? scheme.primary : scheme.outlineVariant,
           width: isSelected ? 1.5 : 1,
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         onTap: () {
           if (isWide) {
             setState(() => _selectedTransactionId = trx.id);
@@ -652,21 +705,27 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           }
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Row(
             children: [
               CircleAvatar(
                 radius: 18,
                 backgroundColor: isCancelled
-                    ? scheme.errorContainer.withValues(alpha: 0.6)
-                    : scheme.primary.withValues(alpha: 0.12),
+                    ? scheme.errorContainer
+                    : (isSelected
+                        ? scheme.primary
+                        : scheme.primaryContainer),
                 child: Icon(
-                  isCancelled ? Icons.cancel_outlined : Icons.receipt,
+                  isCancelled ? Icons.cancel_outlined : Icons.receipt_outlined,
                   size: 18,
-                  color: isCancelled ? scheme.error : scheme.primary,
+                  color: isCancelled
+                      ? scheme.onErrorContainer
+                      : (isSelected
+                          ? scheme.onPrimary
+                          : scheme.onPrimaryContainer),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -675,40 +734,54 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       '#TRX-${trx.id.toString().padLeft(4, '0')}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13.5,
-                        color: isCancelled ? scheme.onSurfaceVariant : null,
+                      style: AppTypography.tabular(
+                        TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                          color: isCancelled
+                              ? scheme.onSurfaceVariant
+                              : (isSelected
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurface),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       DateFormatter.formatDateTimeId(trx.tanggalTransaksi),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 11.5,
-                        color: scheme.onSurfaceVariant,
+                        color: isSelected
+                            ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
+                            : scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
                     CurrencyFormatter.formatRupiah(trx.totalHarga),
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      decoration:
-                          isCancelled ? TextDecoration.lineThrough : null,
-                      color: isCancelled ? scheme.onSurfaceVariant : null,
+                    style: AppTypography.tabular(
+                      TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        decoration:
+                            isCancelled ? TextDecoration.lineThrough : null,
+                        color: isCancelled
+                            ? scheme.onSurfaceVariant
+                            : (isSelected
+                                ? scheme.onPrimaryContainer
+                                : scheme.onSurface),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: AppSpacing.xs),
                   _buildStatusBadge(context, trx.status),
                 ],
               ),
@@ -737,12 +810,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           builder: (ctx, setDialogState) {
             return Dialog(
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                side: BorderSide(color: scheme.outlineVariant),
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(AppSpacing.xl),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -750,13 +824,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       Row(
                         children: [
                           Icon(Icons.cancel_outlined, color: scheme.error),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpacing.sm),
                           const Expanded(
                             child: Text(
                               'Batalkan Transaksi',
                               style: TextStyle(
                                 fontSize: 18,
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -767,7 +841,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.sm),
                       Text(
                         'Status transaksi $trxId akan diubah menjadi Dibatalkan '
                         '(tetap tercatat di riwayat, namun tidak dihitung dalam '
@@ -777,7 +851,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpacing.md),
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         controlAffinity: ListTileControlAffinity.leading,
@@ -800,7 +874,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.lg),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
@@ -808,9 +882,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             onPressed: () => Navigator.of(ctx).pop(false),
                             child: const Text('Batal'),
                           ),
-                          const SizedBox(width: 8),
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(
+                          const SizedBox(width: AppSpacing.sm),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
                               backgroundColor: scheme.error,
                               foregroundColor: scheme.onError,
                             ),
@@ -960,7 +1034,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             _buildStatusBadge(context, trx.status),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpacing.lg),
         Row(
           children: [
             Expanded(
@@ -968,10 +1042,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 'ID Transaksi: #TRX-${trx.id.toString().padLeft(4, '0')}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13),
+                style: AppTypography.tabular(const TextStyle(fontSize: 13)),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Text(
               DateFormatter.formatDateTimeId(trx.tanggalTransaksi),
               maxLines: 1,
@@ -981,10 +1055,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           ],
         ),
         if (metodeLabel != null || trx.namaKasir != null) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.sm),
           Wrap(
-            spacing: 16,
-            runSpacing: 4,
+            spacing: AppSpacing.lg,
+            runSpacing: AppSpacing.xs,
             children: [
               if (metodeLabel != null)
                 Row(
@@ -1030,7 +1104,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           ),
         ],
         if (isCancelled && trx.dibatalkanPada != null) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             'Dibatalkan pada: ${DateFormatter.formatDateTimeId(trx.dibatalkanPada!)}',
             style: TextStyle(
@@ -1050,7 +1124,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             itemBuilder: (context, index) {
               final item = details[index];
               return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1061,14 +1135,16 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         children: [
                           Text(
                             item.nama,
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: AppSpacing.xs),
                           Text(
                             '${item.detail.kuantitas} x ${CurrencyFormatter.formatRupiah(item.detail.hargaSatuan)}',
-                            style: TextStyle(
-                              color: scheme.onSurfaceVariant,
-                              fontSize: 12.5,
+                            style: AppTypography.tabular(
+                              TextStyle(
+                                color: scheme.onSurfaceVariant,
+                                fontSize: 12.5,
+                              ),
                             ),
                           ),
                         ],
@@ -1079,7 +1155,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       child: Text(
                         CurrencyFormatter.formatRupiah(item.detail.subtotal),
                         textAlign: TextAlign.right,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        style: AppTypography.tabular(
+                          const TextStyle(fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ),
                   ],
@@ -1096,14 +1174,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Divider(height: 20, thickness: 1),
+              const Divider(height: 24, thickness: 1),
               if (trx.subtotal != null && (trx.pajak ?? 0) > 0) ...[
                 _buildSnapshotRow(
                   'Subtotal',
                   CurrencyFormatter.formatRupiah(trx.subtotal!),
                   scheme,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
                 _buildSnapshotRow(
                   trx.persentasePajak != null && trx.persentasePajak! > 0
                       ? 'Pajak (${trx.persentasePajak!.toStringAsFixed(trx.persentasePajak!.truncateToDouble() == trx.persentasePajak ? 0 : 1)}%)'
@@ -1111,7 +1189,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   CurrencyFormatter.formatRupiah(trx.pajak!),
                   scheme,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.sm),
               ],
               Row(
                 children: [
@@ -1121,28 +1199,30 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style:
-                          TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                          TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   Text(
                     CurrencyFormatter.formatRupiah(trx.totalHarga),
                     maxLines: 1,
                     textAlign: TextAlign.right,
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.bold,
-                      decoration:
-                          isCancelled ? TextDecoration.lineThrough : null,
-                      color: isCancelled
-                          ? scheme.onSurfaceVariant
-                          : scheme.primary,
+                    style: AppTypography.tabular(
+                      TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        decoration:
+                            isCancelled ? TextDecoration.lineThrough : null,
+                        color: isCancelled
+                            ? scheme.onSurfaceVariant
+                            : scheme.primary,
+                      ),
                     ),
                   ),
                 ],
               ),
               if (trx.nominalBayar != null) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
                 _buildSnapshotRow(
                   'Dibayar',
                   CurrencyFormatter.formatRupiah(trx.nominalBayar!),
@@ -1150,14 +1230,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ),
               ],
               if (trx.kembalian != null && trx.kembalian! > 0) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
                 _buildSnapshotRow(
                   'Kembalian',
                   CurrencyFormatter.formatRupiah(trx.kembalian!),
                   scheme,
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               Row(
                 children: [
                   if (!isCancelled) ...[
@@ -1181,15 +1261,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         ),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
-                              vertical: 14, horizontal: 10),
+                            vertical: AppSpacing.md,
+                            horizontal: AppSpacing.md,
+                          ),
                           side: BorderSide(color: scheme.error),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: AppSpacing.md),
                   ],
                   Expanded(
                     child: _ReprintReceiptButton(transactionId: trx.id),
@@ -1203,17 +1285,20 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
 
     if (isPane) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final receiptSurface =
+          isDark ? scheme.surfaceContainer : scheme.surfaceContainerLowest;
       return Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 500),
             child: Container(
               key: const ValueKey('historyDetailCard'),
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(AppSpacing.xl),
               decoration: BoxDecoration(
-                color: scheme.surface,
-                borderRadius: BorderRadius.circular(16),
+                color: receiptSurface,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
                 border: Border.all(color: scheme.outlineVariant),
               ),
               child: content,
@@ -1224,7 +1309,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     }
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
       child: content,
     );
   }
@@ -1239,7 +1329,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ),
         Text(
           value,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          style: AppTypography.tabular(
+            const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
         ),
       ],
     );
@@ -1317,7 +1409,7 @@ class _ReprintReceiptButtonState extends ConsumerState<_ReprintReceiptButton> {
     // Mulai muat preferensi lebih awal dan tahan provider selama tombol hidup.
     ref.watch(printerSettingsNotifierProvider);
     ref.watch(storeSettingsNotifierProvider);
-    return ElevatedButton.icon(
+    return FilledButton.icon(
       onPressed: _printing ? null : _print,
       icon: _printing
           ? const SizedBox(
@@ -1327,9 +1419,11 @@ class _ReprintReceiptButtonState extends ConsumerState<_ReprintReceiptButton> {
             )
           : const Icon(Icons.print),
       label: const Text('Cetak Struk'),
-      style: ElevatedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      style: FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
       ),
     );
   }

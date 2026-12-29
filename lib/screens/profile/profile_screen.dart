@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/layout/cashier_breakpoints.dart';
+import '../../core/theme/app_theme.dart';
 import '../../providers/store_settings_provider.dart';
 import '../../providers/user_profile_provider.dart';
 import '../../utils/image_picker_helper.dart';
+import '../../widgets/app_choice_chip.dart';
 import '../../widgets/custom_text_field.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -32,19 +34,27 @@ class ProfileScreen extends ConsumerWidget {
     Widget buildContent(BuildContext ctx) {
       return StatefulBuilder(
         builder: (context, setStateModal) {
+          final theme = Theme.of(context);
+          final scheme = theme.colorScheme;
+          final modalSurface = theme.brightness == Brightness.dark
+              ? (isDialog ? scheme.surfaceContainer : scheme.surfaceContainerLow)
+              : scheme.surfaceContainerLowest;
           return Container(
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
+              color: modalSurface,
+              border: isDialog ? Border.all(color: scheme.outlineVariant) : null,
               borderRadius: isDialog
-                  ? BorderRadius.circular(20)
-                  : const BorderRadius.vertical(top: Radius.circular(20)),
+                  ? BorderRadius.circular(AppRadius.lg)
+                  : const BorderRadius.vertical(
+                      top: Radius.circular(AppRadius.xl),
+                    ),
             ),
             padding: EdgeInsets.only(
-              top: 20,
-              left: 20,
-              right: 20,
+              top: AppSpacing.lg,
+              left: AppSpacing.lg,
+              right: AppSpacing.lg,
               bottom: (isDialog ? 0 : MediaQuery.of(context).viewInsets.bottom) +
-                  20,
+                  AppSpacing.lg,
             ),
             child: SingleChildScrollView(
               child: Column(
@@ -57,12 +67,12 @@ class ProfileScreen extends ConsumerWidget {
                         width: 40,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.outlineVariant,
-                          borderRadius: BorderRadius.circular(2),
+                          color: scheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(AppRadius.full),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                   ],
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -115,12 +125,11 @@ class ProfileScreen extends ConsumerWidget {
                             },
                             child: CircleAvatar(
                               radius: 14,
-                              backgroundColor:
-                                  Theme.of(context).colorScheme.primary,
-                              child: const Icon(
+                              backgroundColor: scheme.primary,
+                              child: Icon(
                                 Icons.camera_alt,
                                 size: 14,
-                                color: Colors.white,
+                                color: scheme.onPrimary,
                               ),
                             ),
                           ),
@@ -163,8 +172,8 @@ class ProfileScreen extends ConsumerWidget {
                             'Kustom...'
                           ].map((option) {
                             final isSelected = selectedPreset == option;
-                            return ChoiceChip(
-                              label: Text(option),
+                            return AppChoiceChip(
+                              label: option,
                               selected: isSelected,
                               onSelected: (selected) {
                                 if (selected) {
@@ -180,7 +189,7 @@ class ProfileScreen extends ConsumerWidget {
                           }).toList(),
                         ),
                         if (selectedPreset == 'Kustom...') ...[
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppSpacing.md),
                           CustomTextField(
                             label: 'Nama Shift Kustom',
                             controller: shiftController,
@@ -190,11 +199,11 @@ class ProfileScreen extends ConsumerWidget {
                       ],
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppSpacing.xl),
                     SizedBox(
                       width: double.infinity,
                       height: 48,
-                      child: ElevatedButton.icon(
+                      child: FilledButton.icon(
                         onPressed: () {
                           final nama = namaController.text.trim();
                           if (nama.isEmpty) return;
@@ -212,11 +221,15 @@ class ProfileScreen extends ConsumerWidget {
                                 avatarPath: selectedAvatarPath,
                               );
 
+                          final semantic = AppSemanticColors.of(context);
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Profil berhasil diperbarui!'),
-                              backgroundColor: Colors.green,
+                            SnackBar(
+                              content: Text(
+                                'Profil berhasil diperbarui!',
+                                style: TextStyle(color: semantic.onSuccess),
+                              ),
+                              backgroundColor: semantic.success,
                             ),
                           );
                         },
@@ -327,11 +340,12 @@ class ProfileScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Profil & Pengaturan',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Profil & Pengaturan'),
         elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: isWide
           ? SingleChildScrollView(
@@ -449,7 +463,7 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 userProfile.peran,
                 style: TextStyle(
@@ -458,7 +472,7 @@ class ProfileScreen extends ConsumerWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 storeSettings.namaToko,
                 style: TextStyle(
@@ -469,19 +483,22 @@ class ProfileScreen extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpacing.sm),
         // Badge Status Shift
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppRadius.full),
           ),
           child: Text(
             userProfile.namaShift,
             style: TextStyle(
               fontSize: 11,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
               color: Theme.of(context).colorScheme.onSecondaryContainer,
             ),
           ),
@@ -496,33 +513,41 @@ class ProfileScreen extends ConsumerWidget {
     required String title,
     required VoidCallback onTap,
   }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final cardSurface = theme.brightness == Brightness.dark
+        ? scheme.surfaceContainerLow
+        : scheme.surfaceContainerLowest;
+
     return Card(
       elevation: 0,
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      margin: EdgeInsets.zero,
+      color: cardSurface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 icon,
                 size: 32,
-                color: Theme.of(context).colorScheme.primary,
+                color: scheme.primary,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               Text(
                 title,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
                 ),
               ),
             ],

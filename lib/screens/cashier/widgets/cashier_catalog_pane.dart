@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/layout/cashier_breakpoints.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../data/database/app_database.dart';
 import '../../../providers/cart_provider.dart';
 import '../../../providers/category_provider.dart';
@@ -96,11 +97,24 @@ class CashierCatalogPane extends ConsumerWidget {
                                   color: scheme.onSurfaceVariant),
                               elevation: const WidgetStatePropertyAll(0),
                               backgroundColor: WidgetStatePropertyAll(
-                                  scheme.surfaceContainerHighest),
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? scheme.surfaceContainerLow
+                                    : scheme.surfaceContainerLowest,
+                              ),
+                              side: WidgetStatePropertyAll(
+                                BorderSide(color: scheme.outlineVariant),
+                              ),
+                              shape: WidgetStatePropertyAll(
+                                RoundedRectangleBorder(
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.md),
+                                ),
+                              ),
                               constraints:
                                   const BoxConstraints.tightFor(height: 48),
                               padding: const WidgetStatePropertyAll(
-                                  EdgeInsets.symmetric(horizontal: 8)),
+                                EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                              ),
                               onChanged: (value) {
                                 ref
                                     .read(posSearchQueryProvider.notifier)
@@ -108,7 +122,7 @@ class CashierCatalogPane extends ConsumerWidget {
                               },
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: AppSpacing.sm),
                           IconButton.filledTonal(
                             onPressed: () => _openFilterSheet(context, ref),
                             icon: const Icon(Icons.tune_outlined),
@@ -316,18 +330,22 @@ class _CashierHorizontalProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final isSelected = quantityInCart > 0;
+    final defaultSurface = theme.brightness == Brightness.dark
+        ? scheme.surfaceContainerLow
+        : scheme.surfaceContainerLowest;
     final imageSize = dense ? 40.0 : 48.0;
-    final cardPadding = dense ? 6.0 : 8.0;
-    final contentGap = dense ? 6.0 : 8.0;
-    final radius = dense ? 10.0 : 12.0;
+    const cardPadding = AppSpacing.sm;
+    const contentGap = AppSpacing.sm;
+    final radius = dense ? AppRadius.sm : AppRadius.md;
 
     return Card(
       elevation: 0,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      color: isSelected ? scheme.primaryContainer : scheme.surface,
+      color: isSelected ? scheme.primaryContainer : defaultSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
         side: BorderSide(
@@ -344,7 +362,7 @@ class _CashierHorizontalProductCard extends StatelessWidget {
               scheme.primary.withValues(alpha: 0.08),
             ),
             child: Padding(
-              padding: EdgeInsets.all(cardPadding),
+              padding: const EdgeInsets.all(cardPadding),
               child: Row(
                 children: [
                   if (showImage) ...[
@@ -354,9 +372,9 @@ class _CashierHorizontalProductCard extends StatelessWidget {
                       width: imageSize,
                       height: imageSize,
                       fit: BoxFit.cover,
-                      borderRadius: dense ? 6 : 8,
+                      borderRadius: AppRadius.sm,
                     ),
-                    SizedBox(width: contentGap),
+                    const SizedBox(width: contentGap),
                   ],
                   Expanded(
                     child: Column(
@@ -368,32 +386,42 @@ class _CashierHorizontalProductCard extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: dense ? 14 : 14.5,
+                            fontSize: dense ? 13.5 : 14,
                             fontWeight: FontWeight.w600,
                             height: 1.15,
+                            color: isSelected
+                                ? scheme.onPrimaryContainer
+                                : scheme.onSurface,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpacing.xs),
                         Text(
                           barang.kategori,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: dense ? 11 : 11.5,
-                            color: scheme.onSurfaceVariant,
+                            fontSize: 11,
+                            color: isSelected
+                                ? scheme.onPrimaryContainer
+                                    .withValues(alpha: 0.8)
+                                : scheme.onSurfaceVariant,
                           ),
                         ),
-                        SizedBox(height: dense ? 2 : 4),
+                        const SizedBox(height: AppSpacing.xs),
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
                             CurrencyFormatter.formatRupiah(barang.harga),
                             maxLines: 1,
-                            style: TextStyle(
-                              fontSize: dense ? 13 : 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: scheme.primary,
+                            style: AppTypography.tabular(
+                              TextStyle(
+                                fontSize: dense ? 13 : 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: isSelected
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.primary,
+                              ),
                             ),
                           ),
                         ),
@@ -406,8 +434,8 @@ class _CashierHorizontalProductCard extends StatelessWidget {
           ),
           if (quantityInCart > 0)
             Positioned(
-              top: dense ? 4 : 6,
-              right: dense ? 4 : 6,
+              top: AppSpacing.xs,
+              right: AppSpacing.xs,
               // The badge is a sibling painted above the InkWell, so without
               // IgnorePointer its text would win the hit test and swallow the
               // tap in the card's top-right corner.
