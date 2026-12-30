@@ -175,18 +175,16 @@ class _GoogleSheetsSyncDialogState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Sinkronisasi Google Sheets',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       if (syncState.lastSyncTime != null)
                         Text(
                           'Terakhir: ${syncState.lastSyncTime}',
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
                         ),
@@ -208,7 +206,7 @@ class _GoogleSheetsSyncDialogState
               elevation: 0,
               color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
                 side: BorderSide(color: colorScheme.outlineVariant),
               ),
               child: Padding(
@@ -221,11 +219,12 @@ class _GoogleSheetsSyncDialogState
                         Icon(Icons.info_outline,
                             size: 20, color: colorScheme.primary),
                         const SizedBox(width: 8),
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Panduan Setup (Hanya 1x Saja):',
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 13),
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -236,8 +235,7 @@ class _GoogleSheetsSyncDialogState
                       '2. Salin kode script lalu tempel di Apps Script\n'
                       '3. Klik Deploy -> Web App (Set "Who has access" ke Anyone)\n'
                       '4. Tempel URL Web App ke kolom di bawah ini',
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: theme.textTheme.bodySmall?.copyWith(
                         height: 1.4,
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -251,7 +249,7 @@ class _GoogleSheetsSyncDialogState
                         label: const Text('Salin Kode Apps Script'),
                         style: OutlinedButton.styleFrom(
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
                           visualDensity: VisualDensity.compact,
                         ),
@@ -288,7 +286,7 @@ class _GoogleSheetsSyncDialogState
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: colorScheme.errorContainer,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(
                       color: colorScheme.error.withValues(alpha: 0.5)),
                 ),
@@ -300,8 +298,9 @@ class _GoogleSheetsSyncDialogState
                     Expanded(
                       child: Text(
                         syncState.lastError!,
-                        style: TextStyle(
-                            color: colorScheme.onErrorContainer, fontSize: 13),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onErrorContainer,
+                        ),
                       ),
                     ),
                   ],
@@ -314,7 +313,7 @@ class _GoogleSheetsSyncDialogState
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(
                       color: colorScheme.primary.withValues(alpha: 0.5)),
                 ),
@@ -326,9 +325,9 @@ class _GoogleSheetsSyncDialogState
                     Expanded(
                       child: Text(
                         syncState.lastMessage!,
-                        style: TextStyle(
-                            color: colorScheme.onPrimaryContainer,
-                            fontSize: 13),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onPrimaryContainer,
+                        ),
                       ),
                     ),
                   ],

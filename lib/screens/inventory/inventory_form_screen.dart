@@ -235,11 +235,12 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
                                       const SizedBox(height: AppSpacing.sm),
                                       Text(
                                         'Tambah Foto',
-                                        style: TextStyle(
-                                          color: scheme.onSurfaceVariant,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium
+                                            ?.copyWith(
+                                              color: scheme.onSurfaceVariant,
+                                            ),
                                       ),
                                     ],
                                   ),
@@ -420,10 +421,10 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
                       onPressed: _simpanData,
                       child: Text(
                         isEditMode ? 'Perbarui Barang' : 'Simpan Barang',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ),
@@ -437,11 +438,13 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
                         icon: Icon(Icons.delete_outline, color: scheme.error),
                         label: Text(
                           'Hapus Produk Ini',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.error,
-                          ),
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelLarge
+                              ?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: scheme.error,
+                              ),
                         ),
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(color: scheme.error),

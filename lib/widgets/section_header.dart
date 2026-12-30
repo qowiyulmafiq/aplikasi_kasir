@@ -20,9 +20,7 @@ class SectionHeader extends StatelessWidget {
       ),
       child: Text(
         title,
-        style: (theme.textTheme.titleMedium ?? const TextStyle(fontSize: 18))
-            .copyWith(
-          fontSize: 18,
+        style: theme.textTheme.titleMedium?.copyWith(
           fontWeight: FontWeight.w700,
           color: theme.colorScheme.onSurface,
         ),

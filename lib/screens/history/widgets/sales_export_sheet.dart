@@ -181,6 +181,7 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
     final semantic = AppSemanticColors.of(context);
     final cardSurface = theme.brightness == Brightness.dark
         ? scheme.surfaceContainerLow
@@ -232,10 +233,12 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
             children: [
               Icon(Icons.file_download_outlined, color: scheme.primary),
               const SizedBox(width: AppSpacing.sm),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Ekspor Laporan Penjualan',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               IconButton(
@@ -268,9 +271,7 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                     children: [
                       Text(
                         preview.periodLabel,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
+                        style: textTheme.labelMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
@@ -283,8 +284,7 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                                 preview.totalRevenue,
                               ),
                               style: AppTypography.tabular(
-                                TextStyle(
-                                  fontSize: 18,
+                                textTheme.titleLarge?.copyWith(
                                   fontWeight: FontWeight.w800,
                                   color: semantic.success,
                                 ),
@@ -297,9 +297,7 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                                     '${preview.totalCancelledInPeriod} batal'
                                 : '${preview.activeCount} transaksi',
                             style: AppTypography.tabular(
-                              TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                              textTheme.labelMedium?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
                             ),
@@ -310,8 +308,7 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                         const SizedBox(height: AppSpacing.sm),
                         Text(
                           'Belum ada transaksi yang dapat diekspor pada periode ini.',
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: textTheme.bodySmall?.copyWith(
                             color: semantic.warning,
                             fontWeight: FontWeight.w500,
                           ),
@@ -333,8 +330,7 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTypography.tabular(
-                                  TextStyle(
-                                    fontSize: 11.5,
+                                  textTheme.bodySmall?.copyWith(
                                     color: scheme.onSurfaceVariant,
                                   ),
                                 ),
@@ -350,8 +346,7 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                 const SizedBox(height: AppSpacing.lg),
                 Text(
                   'Rentang Waktu',
-                  style: TextStyle(
-                    fontSize: 13,
+                  style: textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: scheme.onSurface,
                   ),
@@ -384,8 +379,7 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                 const SizedBox(height: AppSpacing.lg),
                 Text(
                   'Format File',
-                  style: TextStyle(
-                    fontSize: 13,
+                  style: textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: scheme.onSurface,
                   ),
@@ -447,17 +441,13 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                             : (val) => setState(
                                   () => _includeItemDetails = val ?? true,
                                 ),
-                        title: const Text(
+                        title: Text(
                           'Sertakan rincian item terjual',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: textTheme.titleSmall,
                         ),
                         subtitle: Text(
                           'Menampilkan daftar barang per transaksi',
-                          style: TextStyle(
-                            fontSize: 11.5,
+                          style: textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
@@ -472,17 +462,13 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                             : (val) => setState(
                                   () => _includeCancelled = val ?? false,
                                 ),
-                        title: const Text(
+                        title: Text(
                           'Sertakan transaksi dibatalkan',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: textTheme.titleSmall,
                         ),
                         subtitle: Text(
                           'Tetap tidak dihitung ke Total Omzet',
-                          style: TextStyle(
-                            fontSize: 11.5,
+                          style: textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
@@ -501,8 +487,7 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                     ),
                     child: Text(
                       _errorMessage!,
-                      style: TextStyle(
-                        fontSize: 12.5,
+                      style: textTheme.bodySmall?.copyWith(
                         color: scheme.onErrorContainer,
                       ),
                     ),
@@ -658,22 +643,21 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         shortLabel,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: selected
-                              ? scheme.onPrimaryContainer
-                              : scheme.onSurface,
-                        ),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: selected
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurface,
+                            ),
                       ),
                       Text(
                         hint,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: selected
-                              ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
-                              : scheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: selected
+                                  ? scheme.onPrimaryContainer
+                                      .withValues(alpha: 0.8)
+                                  : scheme.onSurfaceVariant,
+                            ),
                       ),
                     ],
                   ),

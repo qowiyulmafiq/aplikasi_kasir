@@ -123,10 +123,7 @@ class ProductGridCard extends StatelessWidget {
                           barang.nama,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: (theme.textTheme.titleSmall ??
-                                  const TextStyle(fontSize: 14))
-                              .copyWith(
-                            fontSize: 14,
+                          style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w600,
                             height: 1.15,
                             color: isSelected
@@ -142,10 +139,7 @@ class ProductGridCard extends StatelessWidget {
                                 barang.kategori,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: (theme.textTheme.labelSmall ??
-                                        const TextStyle(fontSize: 11))
-                                    .copyWith(
-                                  fontSize: 11,
+                                style: theme.textTheme.labelSmall?.copyWith(
                                   fontWeight: FontWeight.w500,
                                   color: isSelected
                                       ? scheme.onPrimaryContainer
@@ -168,10 +162,7 @@ class ProductGridCard extends StatelessWidget {
                                   CurrencyFormatter.formatRupiah(barang.harga),
                                   maxLines: 1,
                                   style: AppTypography.tabular(
-                                    (theme.textTheme.titleSmall ??
-                                            const TextStyle(fontSize: 14))
-                                        .copyWith(
-                                      fontSize: 14,
+                                    theme.textTheme.titleSmall?.copyWith(
                                       fontWeight: FontWeight.w700,
                                       color: isSelected
                                           ? scheme.onPrimaryContainer
@@ -252,9 +243,11 @@ class ProductQtyBadge extends StatelessWidget {
           '$quantity',
           key: ValueKey(quantity),
           style: AppTypography.tabular(
-            TextStyle(
+            (dense
+                    ? Theme.of(context).textTheme.labelSmall
+                    : Theme.of(context).textTheme.labelMedium)
+                ?.copyWith(
               color: scheme.onPrimary,
-              fontSize: dense ? 10 : 12,
               fontWeight: FontWeight.w800,
             ),
           ),

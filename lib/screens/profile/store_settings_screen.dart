@@ -91,9 +91,12 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Informasi Toko',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 16),
                   _buildTextField('Nama Toko', _namaController, Icons.store),
@@ -106,9 +109,12 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
 
                   const Divider(height: 48),
 
-                  const Text(
+                  Text(
                     'Pengaturan Struk',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 16),
                   _buildTextField('Pesan Footer Struk', _footerController,
@@ -120,8 +126,10 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
                     children: [
                       Icon(Icons.print, color: scheme.onSurfaceVariant),
                       const SizedBox(width: AppSpacing.lg),
-                      const Text('Ukuran Kertas: ',
-                          style: TextStyle(fontSize: 16)),
+                      Text(
+                        'Ukuran Kertas: ',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                       const SizedBox(width: AppSpacing.lg),
                       DropdownButton<String>(
                         value: settings.ukuranKertas,
@@ -235,12 +243,12 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          const Text(
+                          Text(
                             'Preview Struk',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 12),
                           const Divider(height: 1, indent: 16, endIndent: 16),

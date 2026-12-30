@@ -284,9 +284,8 @@ class _CategoryQuickPickerSheetState
                               theme.colorScheme.primary.withValues(alpha: 0.1),
                           child: Text(
                             item.nama.substring(0, 1).toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
                               color: theme.colorScheme.primary,
                             ),
                           ),
@@ -514,9 +513,9 @@ class _CategoryQuickPickerSheetState
                   _isManageMode ? 'Kelola Kategori' : 'Filter & Urutkan Produk',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: (theme.textTheme.titleMedium ??
-                          const TextStyle(fontSize: 18))
-                      .copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               Row(

@@ -386,8 +386,7 @@ class _CashierHorizontalProductCard extends StatelessWidget {
                           barang.nama,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: dense ? 13.5 : 14,
+                          style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w600,
                             height: 1.15,
                             color: isSelected
@@ -400,8 +399,7 @@ class _CashierHorizontalProductCard extends StatelessWidget {
                           barang.kategori,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
+                          style: theme.textTheme.labelSmall?.copyWith(
                             color: isSelected
                                 ? scheme.onPrimaryContainer
                                     .withValues(alpha: 0.8)
@@ -416,8 +414,7 @@ class _CashierHorizontalProductCard extends StatelessWidget {
                             CurrencyFormatter.formatRupiah(barang.harga),
                             maxLines: 1,
                             style: AppTypography.tabular(
-                              TextStyle(
-                                fontSize: dense ? 13 : 13.5,
+                              theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w800,
                                 color: isSelected
                                     ? scheme.onPrimaryContainer

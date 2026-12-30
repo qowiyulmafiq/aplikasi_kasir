@@ -108,8 +108,9 @@ class CustomTextField extends StatelessWidget {
           focusNode: focusNode,
           textInputAction: textInputAction,
           onFieldSubmitted: onSubmitted,
-          style: (theme.textTheme.bodyMedium ?? const TextStyle(fontSize: 14))
-              .copyWith(color: colorScheme.onSurface),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: colorScheme.onSurface,
+          ),
           decoration: InputDecoration(
             hintText: hintText,
             helperText: helperText,

@@ -30,8 +30,8 @@ abstract final class AppTypography {
     FontFeature.tabularFigures(),
   ];
 
-  static TextStyle tabular(TextStyle style) =>
-      style.copyWith(fontFeatures: tabularFeatures);
+  static TextStyle tabular(TextStyle? style) =>
+      (style ?? const TextStyle()).copyWith(fontFeatures: tabularFeatures);
 }
 
 /// Semantic colors (success, warning, info) paired for both light and dark
@@ -265,23 +265,46 @@ class AppTheme {
 
     final textTheme = baseTextTheme.copyWith(
       headlineSmall: baseTextTheme.headlineSmall?.copyWith(
+        fontSize: 24,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.4,
+      ),
+      titleLarge: baseTextTheme.titleLarge?.copyWith(
+        fontSize: 20,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.2,
       ),
-      titleLarge: baseTextTheme.titleLarge?.copyWith(
-        fontWeight: FontWeight.w700,
-      ),
       titleMedium: baseTextTheme.titleMedium?.copyWith(
+        fontSize: 16,
         fontWeight: FontWeight.w600,
       ),
       titleSmall: baseTextTheme.titleSmall?.copyWith(
+        fontSize: 14,
         fontWeight: FontWeight.w600,
       ),
+      bodyLarge: baseTextTheme.bodyLarge?.copyWith(
+        fontSize: 15,
+        fontWeight: FontWeight.w400,
+      ),
+      bodyMedium: baseTextTheme.bodyMedium?.copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+      ),
+      bodySmall: baseTextTheme.bodySmall?.copyWith(
+        fontSize: 12,
+        fontWeight: FontWeight.w400,
+      ),
       labelLarge: baseTextTheme.labelLarge?.copyWith(
+        fontSize: 14,
         fontWeight: FontWeight.w600,
       ),
       labelMedium: baseTextTheme.labelMedium?.copyWith(
+        fontSize: 12,
         fontWeight: FontWeight.w600,
+      ),
+      labelSmall: baseTextTheme.labelSmall?.copyWith(
+        fontSize: 11,
+        fontWeight: FontWeight.w500,
       ),
     );
 

@@ -247,8 +247,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                             isFiltered
                                 ? 'Produk tidak ditemukan'
                                 : 'Belum ada produk di katalog',
-                            style: TextStyle(
-                              fontSize: 15,
+                            style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w600,
                               color: scheme.onSurface,
                             ),
@@ -259,8 +258,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                 ? 'Coba kata kunci lain atau pilih kategori Semua.'
                                 : 'Tambahkan produk melalui menu Inventaris.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
+                            style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
@@ -334,9 +332,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                     children: [
                                       Text(
                                         barang.nama,
-                                        style: (theme.textTheme.titleSmall ??
-                                                const TextStyle(fontSize: 14))
-                                            .copyWith(
+                                        style: theme.textTheme.titleSmall
+                                            ?.copyWith(
                                           fontWeight: FontWeight.w700,
                                           color: isSelected
                                               ? scheme.onPrimaryContainer
@@ -348,8 +345,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                       const SizedBox(height: AppSpacing.xs),
                                       Text(
                                         barang.kategori,
-                                        style: TextStyle(
-                                          fontSize: 11,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
                                           color: isSelected
                                               ? scheme.onPrimaryContainer
                                                   .withValues(alpha: 0.8)
@@ -369,9 +366,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                       CurrencyFormatter.formatRupiah(
                                           barang.harga),
                                       style: AppTypography.tabular(
-                                        TextStyle(
+                                        theme.textTheme.titleSmall?.copyWith(
                                           fontWeight: FontWeight.w800,
-                                          fontSize: 13,
                                           color: isSelected
                                               ? scheme.onPrimaryContainer
                                               : scheme.primary,
@@ -462,8 +458,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         children: [
                           Text(
                             '$totalItemsInCart Item di Keranjang',
-                            style: TextStyle(
-                              fontSize: 12,
+                            style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
@@ -471,8 +466,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                             CurrencyFormatter.formatRupiah(
                                 cartNotifier.getGrandTotal(opSettings)),
                             style: AppTypography.tabular(
-                              TextStyle(
-                                fontSize: 18,
+                              theme.textTheme.titleLarge?.copyWith(
                                 fontWeight: FontWeight.w800,
                                 color: scheme.primary,
                               ),
@@ -493,10 +487,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         ),
                       ),
                       icon: const Icon(Icons.shopping_bag_outlined),
-                      label: const Text(
+                      label: Text(
                         'Lihat Keranjang',
-                        style: TextStyle(
-                          fontSize: 14,
+                        style: theme.textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),

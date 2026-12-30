@@ -190,10 +190,9 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                     'Pastikan printer sudah dipasangkan (paired) di pengaturan '
                     'Bluetooth HP. Aplikasi menampilkan perangkat yang sudah '
                     'dipasangkan.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                   ),
                   const SizedBox(height: 12),
                   SizedBox(
@@ -218,7 +217,9 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                     const SizedBox(height: 12),
                     Text(
                       _bluetoothError!,
-                      style: TextStyle(fontSize: 12, color: scheme.error),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.error,
+                          ),
                     ),
                   ],
                   if (_bluetoothDevices.isNotEmpty) ...[
@@ -243,10 +244,9 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                     'Sambungkan printer ke HP lewat kabel USB OTG, lalu tekan '
                     'tombol di bawah. Izin akses USB akan diminta saat pertama '
                     'kali mencetak.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                   ),
                   const SizedBox(height: 12),
                   SizedBox(
@@ -271,7 +271,9 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                     const SizedBox(height: 12),
                     Text(
                       _usbError!,
-                      style: TextStyle(fontSize: 12, color: scheme.error),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.error,
+                          ),
                     ),
                   ],
                   if (_usbDevices.isNotEmpty) ...[
@@ -307,10 +309,9 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                     child: Text(
                       'Belum ada printer dipilih. Cari printer Bluetooth atau '
                       'USB di bawah, lalu ketuk "Pilih".',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                     ),
                   ),
                 ],
@@ -334,18 +335,18 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                           children: [
                             Text(
                               selected.name,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               _deviceAddressLabel(selected),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: scheme.onSurfaceVariant,
-                              ),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: scheme.onSurfaceVariant),
                             ),
                           ],
                         ),

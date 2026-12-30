@@ -42,12 +42,16 @@ class SystemSettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Mode Gelap / Terang',
-                      style: TextStyle(fontSize: 16)),
+                  Text(
+                    'Mode Gelap / Terang',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     'Pilih tema tampilan aplikasi yang nyaman untuk mata Anda.',
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
@@ -92,15 +96,18 @@ class SystemSettingsScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Gaya Tata Letak',
-                          style: TextStyle(fontSize: 16)),
+                      Text(
+                        'Gaya Tata Letak',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         'Ubah cara barang ditampilkan pada katalog',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
                       ),
                       const SizedBox(height: 12),
                       SizedBox(
@@ -133,11 +140,15 @@ class SystemSettingsScreen extends ConsumerWidget {
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
-                  title: const Text('Tampilkan Gambar Barang',
-                      style: TextStyle(fontSize: 16)),
+                  title: Text(
+                    'Tampilkan Gambar Barang',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   subtitle: Text(
                     'Matikan untuk mempercepat kinerja pada perangkat lawas',
-                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                   ),
                   value: settings.showItemImage,
                   onChanged: (bool value) {
@@ -146,11 +157,15 @@ class SystemSettingsScreen extends ConsumerWidget {
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
-                  title: const Text('Mode Kasir',
-                      style: TextStyle(fontSize: 16)),
+                  title: Text(
+                    'Mode Kasir',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   subtitle: Text(
                     'Tata letak kasir layar lebar tanpa navigasi bawah',
-                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                   ),
                   value: settings.cashierMode,
                   onChanged: (bool value) {

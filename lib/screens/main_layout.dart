@@ -44,7 +44,7 @@ class MainLayout extends ConsumerWidget {
         label: Text(
           cartCount > 99 ? '99+' : '$cartCount',
           style: AppTypography.tabular(
-            const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+            const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
         child: icon,

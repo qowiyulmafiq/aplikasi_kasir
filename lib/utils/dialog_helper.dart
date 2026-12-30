@@ -23,9 +23,12 @@ class DialogHelper {
               Navigator.pop(ctx);
               onConfirm();
             },
-            child: const Text(
+            child: Text(
               'Hapus',
-              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+              style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
+                    color: Theme.of(ctx).colorScheme.error,
+                    fontWeight: FontWeight.w700,
+                  ),
             ),
           ),
         ],

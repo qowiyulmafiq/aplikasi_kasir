@@ -270,17 +270,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               const SizedBox(height: AppSpacing.md),
               Text(
                 'Transaksi tidak ditemukan',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurface,
-                ),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurface,
+                    ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 'Coba periksa kembali ID transaksi yang dicari.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
               ),
               const SizedBox(height: AppSpacing.lg),
               OutlinedButton.icon(
@@ -304,17 +305,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             const SizedBox(height: AppSpacing.md),
             Text(
               'Belum ada transaksi',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurface,
-              ),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
+                  ),
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               'Transaksi pada periode ini akan muncul di sini.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
             ),
           ],
         ),
@@ -334,11 +336,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             const SizedBox(height: AppSpacing.md),
             Text(
               'Pilih transaksi untuk melihat rincian',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                color: scheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: scheme.onSurfaceVariant,
+                  ),
             ),
           ],
         ),
@@ -386,9 +387,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     omzetLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: (theme.textTheme.labelMedium ??
-                            const TextStyle(fontSize: 12))
-                        .copyWith(
+                    style: theme.textTheme.labelMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
                     ),
@@ -416,8 +415,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       Text(
                         '$count transaksi',
                         style: AppTypography.tabular(
-                          TextStyle(
-                            fontSize: 11.5,
+                          theme.textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                             color: semantic.onInfoContainer,
                           ),
@@ -436,8 +434,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 CurrencyFormatter.formatRupiah(revenue),
                 maxLines: 1,
                 style: AppTypography.tabular(
-                  (theme.textTheme.headlineSmall ?? const TextStyle()).copyWith(
-                    fontSize: 24,
+                  theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.5,
                     color: scheme.onSurface,
@@ -455,12 +452,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _buildPaymentMetric(
+                    context,
                     semantic.success,
                     'Tunai',
                     breakdown.tunai,
                     scheme,
                   ),
                   _buildPaymentMetric(
+                    context,
                     scheme.primary,
                     'QRIS/Transfer',
                     breakdown.qris,
@@ -468,6 +467,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                   if (breakdown.lainnya > 0)
                     _buildPaymentMetric(
+                      context,
                       semantic.warning,
                       'Lainnya',
                       breakdown.lainnya,
@@ -519,11 +519,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   Widget _buildPaymentMetric(
+    BuildContext context,
     Color dotColor,
     String label,
     int amount,
     ColorScheme scheme,
   ) {
+    final textTheme = Theme.of(context).textTheme;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -538,12 +540,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         const SizedBox(width: AppSpacing.xs),
         Text(
           '$label: ',
-          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
         Text(
           CurrencyFormatter.formatRupiah(amount),
           style: AppTypography.tabular(
-            const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
       ],
@@ -674,7 +676,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 avatar: Icon(Icons.date_range, size: 16, color: scheme.primary),
                 label: Text(
                   DateFormatter.formatDateRangeShort(customRange),
-                  style: const TextStyle(fontSize: 12),
+                  style: theme.textTheme.labelMedium,
                 ),
                 visualDensity: VisualDensity.compact,
                 onPressed: _pickCustomDateRange,
@@ -703,22 +705,20 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               DateFormatter.formatDayHeaderId(group.day),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurfaceVariant,
+                  ),
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Text(
             CurrencyFormatter.formatRupiah(daySubtotal),
             style: AppTypography.tabular(
-              TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: scheme.primary,
-              ),
+              Theme.of(context).textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: scheme.primary,
+                  ),
             ),
           ),
         ],
@@ -745,11 +745,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       ),
       child: Text(
         isCancelled ? 'Dibatalkan' : 'Selesai',
-        style: TextStyle(
-          color: fg,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-        ),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: fg,
+              fontWeight: FontWeight.w700,
+            ),
       ),
     );
   }
@@ -818,9 +817,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.tabular(
-                        TextStyle(
+                        theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
                           color: isCancelled
                               ? scheme.onSurfaceVariant
                               : (isSelected
@@ -834,8 +832,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       DateFormatter.formatDateTimeId(trx.tanggalTransaksi),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
+                      style: theme.textTheme.bodySmall?.copyWith(
                         color: isSelected
                             ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
                             : scheme.onSurfaceVariant,
@@ -851,9 +848,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   Text(
                     CurrencyFormatter.formatRupiah(trx.totalHarga),
                     style: AppTypography.tabular(
-                      TextStyle(
+                      theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
-                        fontSize: 14,
                         decoration:
                             isCancelled ? TextDecoration.lineThrough : null,
                         color: isCancelled
@@ -908,13 +904,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         children: [
                           Icon(Icons.cancel_outlined, color: scheme.error),
                           const SizedBox(width: AppSpacing.sm),
-                          const Expanded(
+                          Expanded(
                             child: Text(
                               'Batalkan Transaksi',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: Theme.of(ctx)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                           ),
                           IconButton(
@@ -929,10 +925,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         'Status transaksi $trxId akan diubah menjadi Dibatalkan '
                         '(tetap tercatat di riwayat, namun tidak dihitung dalam '
                         'Total Omzet).',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          color: scheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                       ),
                       const SizedBox(height: AppSpacing.md),
                       CheckboxListTile(
@@ -942,19 +937,15 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         onChanged: (val) {
                           setDialogState(() => kembalikanStok = val ?? true);
                         },
-                        title: const Text(
+                        title: Text(
                           'Kembalikan stok barang (restock)',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: Theme.of(ctx).textTheme.titleSmall,
                         ),
                         subtitle: Text(
                           'Tambahkan kembali jumlah item transaksi ke stok inventaris',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: scheme.onSurfaceVariant,
-                          ),
+                          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
@@ -1077,7 +1068,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     ScrollController? scrollController,
     required bool isPane,
   }) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
     final isCancelled = !isTransactionActive(trx);
     final metodeLabel = trx.metodePembayaran == null
         ? null
@@ -1108,11 +1101,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           children: [
             Text(
               'Detail Transaksi',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-                color: scheme.onSurface,
-              ),
+              style: textTheme.titleLarge?.copyWith(color: scheme.onSurface),
             ),
             _buildStatusBadge(context, trx.status),
           ],
@@ -1125,7 +1114,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 'ID Transaksi: #TRX-${trx.id.toString().padLeft(4, '0')}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.tabular(const TextStyle(fontSize: 13)),
+                style: AppTypography.tabular(textTheme.bodySmall),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -1133,7 +1122,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               DateFormatter.formatDateTimeId(trx.tanggalTransaksi),
               maxLines: 1,
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 13),
+              style: textTheme.bodySmall,
             ),
           ],
         ),
@@ -1149,17 +1138,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   children: [
                     Text(
                       'Metode: ',
-                      style: TextStyle(
+                      style: textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
-                        fontSize: 12.5,
                       ),
                     ),
                     Text(
                       metodeLabel,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12.5,
-                      ),
+                      style: textTheme.labelMedium,
                     ),
                   ],
                 ),
@@ -1169,17 +1154,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   children: [
                     Text(
                       'Kasir: ',
-                      style: TextStyle(
+                      style: textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
-                        fontSize: 12.5,
                       ),
                     ),
                     Text(
                       trx.namaKasir!,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12.5,
-                      ),
+                      style: textTheme.labelMedium,
                     ),
                   ],
                 ),
@@ -1190,8 +1171,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           const SizedBox(height: AppSpacing.sm),
           Text(
             'Dibatalkan pada: ${DateFormatter.formatDateTimeId(trx.dibatalkanPada!)}',
-            style: TextStyle(
-              fontSize: 12,
+            style: textTheme.bodySmall?.copyWith(
               color: scheme.error,
               fontWeight: FontWeight.w500,
             ),
@@ -1224,9 +1204,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           Text(
                             '${item.detail.kuantitas} x ${CurrencyFormatter.formatRupiah(item.detail.hargaSatuan)}',
                             style: AppTypography.tabular(
-                              TextStyle(
+                              textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
-                                fontSize: 12.5,
                               ),
                             ),
                           ),
@@ -1260,12 +1239,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               const _DashedDivider(verticalPadding: AppSpacing.md),
               if (trx.subtotal != null && (trx.pajak ?? 0) > 0) ...[
                 _buildSnapshotRow(
+                  context,
                   'Subtotal',
                   CurrencyFormatter.formatRupiah(trx.subtotal!),
                   scheme,
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 _buildSnapshotRow(
+                  context,
                   trx.persentasePajak != null && trx.persentasePajak! > 0
                       ? 'Pajak (${trx.persentasePajak!.toStringAsFixed(trx.persentasePajak!.truncateToDouble() == trx.persentasePajak ? 0 : 1)}%)'
                       : 'Pajak',
@@ -1276,13 +1257,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               ],
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Total Pembayaran',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style:
-                          TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -1291,8 +1273,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     maxLines: 1,
                     textAlign: TextAlign.right,
                     style: AppTypography.tabular(
-                      TextStyle(
-                        fontSize: 19,
+                      textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
                         decoration:
                             isCancelled ? TextDecoration.lineThrough : null,
@@ -1307,6 +1288,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               if (trx.nominalBayar != null) ...[
                 const SizedBox(height: AppSpacing.xs),
                 _buildSnapshotRow(
+                  context,
                   'Dibayar',
                   CurrencyFormatter.formatRupiah(trx.nominalBayar!),
                   scheme,
@@ -1315,6 +1297,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               if (trx.kembalian != null && trx.kembalian! > 0) ...[
                 const SizedBox(height: AppSpacing.xs),
                 _buildSnapshotRow(
+                  context,
                   'Kembalian',
                   CurrencyFormatter.formatRupiah(trx.kembalian!),
                   scheme,
@@ -1402,19 +1385,23 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
-  Widget _buildSnapshotRow(String label, String value, ColorScheme scheme) {
+  Widget _buildSnapshotRow(
+    BuildContext context,
+    String label,
+    String value,
+    ColorScheme scheme,
+  ) {
+    final textTheme = Theme.of(context).textTheme;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+          style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
         Text(
           value,
-          style: AppTypography.tabular(
-            const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          ),
+          style: AppTypography.tabular(textTheme.labelMedium),
         ),
       ],
     );

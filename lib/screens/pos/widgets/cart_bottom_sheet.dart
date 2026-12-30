@@ -356,11 +356,10 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             children: [
               Text(
                 'Total',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurfaceVariant,
+                    ),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -371,12 +370,11 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                     CurrencyFormatter.formatRupiah(grandTotal),
                     maxLines: 1,
                     style: AppTypography.tabular(
-                      TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: scheme.primary,
-                        height: 1.1,
-                      ),
+                      Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: scheme.primary,
+                            height: 1.1,
+                          ),
                     ),
                   ),
                 ),
@@ -395,11 +393,10 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.tabular(
-              TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: showKurang ? scheme.error : scheme.primary,
-              ),
+              Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: showKurang ? scheme.error : scheme.primary,
+                  ),
             ),
           ),
         ],
@@ -507,15 +504,14 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                 size: dense ? 18 : 22,
               ),
               const SizedBox(width: AppSpacing.sm),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Keranjang',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -543,8 +539,10 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                             '${cart.length} jenis · $totalQuantity pcs',
                             maxLines: 1,
                             style: AppTypography.tabular(
-                              TextStyle(
-                                fontSize: dense ? 11 : 12,
+                              (dense
+                                      ? Theme.of(context).textTheme.labelSmall
+                                      : Theme.of(context).textTheme.labelMedium)
+                                  ?.copyWith(
                                 color: scheme.onPrimaryContainer,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -570,10 +568,12 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                         ),
                         label: Text(
                           'Kosongkan',
-                          style: TextStyle(
-                            color: cart.isEmpty ? null : scheme.error,
-                            fontSize: 13,
-                          ),
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelMedium
+                              ?.copyWith(
+                                color: cart.isEmpty ? null : scheme.error,
+                              ),
                         ),
                       )
                     else
@@ -688,10 +688,9 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                   children: [
                     Text(
                       item.barang.nama,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -699,11 +698,9 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                     Text(
                       CurrencyFormatter.formatRupiah(item.barang.harga),
                       style: AppTypography.tabular(
-                        TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: scheme.onSurface,
-                        ),
+                        Theme.of(context).textTheme.labelMedium?.copyWith(
+                              color: scheme.onSurface,
+                            ),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -747,10 +744,9 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                       child: Text(
                         '${item.kuantitas}',
                         style: AppTypography.tabular(
-                          const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                          ),
+                          Theme.of(context).textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
                         ),
                       ),
                     ),
@@ -775,10 +771,9 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                     CurrencyFormatter.formatRupiah(item.subtotal),
                     textAlign: TextAlign.right,
                     style: AppTypography.tabular(
-                      const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
+                      Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                     ),
                   ),
                 ),
@@ -889,8 +884,12 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       CurrencyFormatter.formatRupiah(grandTotal),
       maxLines: 1,
       style: AppTypography.tabular(
-        TextStyle(
-          fontSize: dense ? 20 : (compact ? 26 : 30),
+        (dense
+                ? Theme.of(context).textTheme.titleLarge
+                : (compact
+                    ? Theme.of(context).textTheme.headlineSmall
+                    : Theme.of(context).textTheme.headlineMedium))
+            ?.copyWith(
           fontWeight: FontWeight.w800,
           color: scheme.primary,
           height: 1.1,
@@ -912,11 +911,10 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
           children: [
             Text(
               'Total',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurfaceVariant,
+                  ),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -946,12 +944,11 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             'Total Pembayaran',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.2,
-              color: scheme.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                  color: scheme.onSurfaceVariant,
+                ),
           ),
           const SizedBox(height: AppSpacing.xs),
           Align(
@@ -969,10 +966,9 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTypography.tabular(
-                TextStyle(
-                  fontSize: 10,
-                  color: scheme.onSurfaceVariant,
-                ),
+                Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
               ),
             ),
           ],
@@ -1113,8 +1109,10 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                         isKurang ? 'Uang kurang' : 'Kembalian',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: dense ? 12 : 13,
+                        style: (dense
+                                ? Theme.of(context).textTheme.labelMedium
+                                : Theme.of(context).textTheme.titleSmall)
+                            ?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: isKurang
                               ? scheme.onErrorContainer
@@ -1131,8 +1129,10 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                           CurrencyFormatter.formatRupiah(kembalian.abs()),
                           maxLines: 1,
                           style: AppTypography.tabular(
-                            TextStyle(
-                              fontSize: dense ? 14 : 16,
+                            (dense
+                                    ? Theme.of(context).textTheme.titleSmall
+                                    : Theme.of(context).textTheme.titleMedium)
+                                ?.copyWith(
                               fontWeight: FontWeight.w800,
                               color: isKurang
                                   ? scheme.onErrorContainer
@@ -1156,7 +1156,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(color: scheme.primary),
             ),
             child: Column(
@@ -1170,20 +1170,18 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                 Text(
                   'Arahkan pelanggan untuk men-scan QRIS pada meja kasir.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: scheme.onPrimaryContainer,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onPrimaryContainer,
+                      ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Pastikan uang senilai ${CurrencyFormatter.formatRupiah(grandTotal)} masuk sebelum menekan tombol Selesai.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: scheme.primary,
-                  ),
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: scheme.primary,
+                      ),
                 ),
               ],
             ),
@@ -1229,13 +1227,12 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                 label,
                 maxLines: 1,
                 style: AppTypography.tabular(
-                  TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: highlighted
-                        ? scheme.onPrimaryContainer
-                        : scheme.onSurface,
-                  ),
+                  Theme.of(context).textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: highlighted
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurface,
+                      ),
                 ),
               ),
             ),
@@ -1285,9 +1282,12 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
           ),
         ),
         icon: const Icon(Icons.point_of_sale),
-        label: const Text(
+        label: Text(
           'Selesaikan Transaksi',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          style: Theme.of(context)
+              .textTheme
+              .labelLarge
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
       ),
     );

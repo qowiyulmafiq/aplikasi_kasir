@@ -51,9 +51,7 @@ class AppChoiceChip extends StatelessWidget {
         color: selected ? scheme.primary : scheme.outlineVariant,
         width: selected ? 1.5 : 1,
       ),
-      labelStyle: (theme.textTheme.labelMedium ?? const TextStyle(fontSize: 12))
-          .copyWith(
-        fontSize: 12,
+      labelStyle: theme.textTheme.labelMedium?.copyWith(
         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
         color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
       ),

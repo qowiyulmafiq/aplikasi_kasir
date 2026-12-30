@@ -77,10 +77,11 @@ class ProfileScreen extends ConsumerWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
+                        Text(
                           'Edit Profil Kasir',
-                          style: TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.bold),
+                          style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
                         ),
                         IconButton(
                           onPressed: () => Navigator.pop(ctx),
@@ -446,10 +447,7 @@ class ProfileScreen extends ConsumerWidget {
                   Flexible(
                     child: Text(
                       userProfile.namaKasir,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: Theme.of(context).textTheme.titleLarge,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -466,19 +464,16 @@ class ProfileScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xs),
               Text(
                 userProfile.peran,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(context).colorScheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 storeSettings.namaToko,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
               ),
             ],
           ),
@@ -496,11 +491,10 @@ class ProfileScreen extends ConsumerWidget {
           ),
           child: Text(
             userProfile.namaShift,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).colorScheme.onSecondaryContainer,
-            ),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: Theme.of(context).colorScheme.onSecondaryContainer,
+                ),
           ),
         ),
       ],
@@ -544,9 +538,7 @@ class ProfileScreen extends ConsumerWidget {
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                style: theme.textTheme.titleSmall?.copyWith(
                   color: scheme.onSurface,
                 ),
               ),

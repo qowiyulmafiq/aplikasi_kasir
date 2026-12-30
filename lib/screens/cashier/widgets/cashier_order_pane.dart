@@ -67,9 +67,9 @@ class CashierOrderPane extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.tabular(
-                      (theme.textTheme.titleSmall ??
-                              const TextStyle(fontSize: 14))
-                          .copyWith(fontWeight: FontWeight.w700),
+                      theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
@@ -122,9 +122,7 @@ class CashierOrderPane extends ConsumerWidget {
                           Text(
                             'Belum ada item',
                             textAlign: TextAlign.center,
-                            style: (theme.textTheme.titleSmall ??
-                                    const TextStyle(fontSize: 14))
-                                .copyWith(
+                            style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w600,
                               color: scheme.onSurface,
                             ),
@@ -133,9 +131,7 @@ class CashierOrderPane extends ConsumerWidget {
                           Text(
                             'Ketuk produk untuk menambah pesanan',
                             textAlign: TextAlign.center,
-                            style: (theme.textTheme.bodySmall ??
-                                    const TextStyle(fontSize: 12))
-                                .copyWith(
+                            style: theme.textTheme.bodySmall?.copyWith(
                               height: 1.35,
                               color: scheme.onSurfaceVariant,
                             ),
@@ -203,13 +199,12 @@ class CashierOrderPane extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
                         ),
-                        child: const FittedBox(
+                        child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
                             'Bayar Sekarang',
                             maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 14,
+                            style: theme.textTheme.labelLarge?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -255,10 +250,7 @@ class _OrderLine extends StatelessWidget {
                   item.barang.nama,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: (theme.textTheme.bodyMedium ??
-                          const TextStyle(fontSize: 13))
-                      .copyWith(
-                    fontSize: 13,
+                  style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -273,10 +265,7 @@ class _OrderLine extends StatelessWidget {
                     CurrencyFormatter.formatRupiah(item.subtotal),
                     maxLines: 1,
                     style: AppTypography.tabular(
-                      (theme.textTheme.bodyMedium ??
-                              const TextStyle(fontSize: 13))
-                          .copyWith(
-                        fontSize: 13,
+                      theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -295,8 +284,7 @@ class _OrderLine extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.tabular(
-                          TextStyle(
-                            fontSize: 11,
+                          theme.textTheme.labelSmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
@@ -353,10 +341,9 @@ class _QtyStepper extends StatelessWidget {
               child: Text(
                 '$quantity',
                 style: AppTypography.tabular(
-                  const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                 ),
               ),
             ),
@@ -409,7 +396,9 @@ class _TotalRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
 
     return Padding(
       padding: EdgeInsets.symmetric(vertical: isTotal ? 2 : 1),
@@ -420,8 +409,8 @@ class _TotalRow extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: isTotal ? 14 : 12,
+              style: (isTotal ? textTheme.titleSmall : textTheme.bodySmall)
+                  ?.copyWith(
                 fontWeight: isTotal ? FontWeight.w700 : FontWeight.w500,
                 color: isTotal ? scheme.onSurface : scheme.onSurfaceVariant,
               ),
@@ -441,8 +430,7 @@ class _TotalRow extends StatelessWidget {
                         key: ValueKey(amount),
                         maxLines: 1,
                         style: AppTypography.tabular(
-                          TextStyle(
-                            fontSize: 22,
+                          textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w800,
                             color: scheme.primary,
                           ),
@@ -453,9 +441,7 @@ class _TotalRow extends StatelessWidget {
                       CurrencyFormatter.formatRupiah(amount),
                       maxLines: 1,
                       style: AppTypography.tabular(
-                        TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                        textTheme.labelMedium?.copyWith(
                           color: scheme.onSurface,
                         ),
                       ),

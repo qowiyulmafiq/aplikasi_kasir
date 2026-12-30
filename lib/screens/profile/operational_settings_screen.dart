@@ -87,10 +87,10 @@ class _OperationalSettingsScreenState
                     ),
                     subtitle: Text(
                       'Aktifkan jika ingin menambahkan persentase pajak pada total belanja',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
                     ),
                     value: settings.enableTax,
                     onChanged: (val) {
@@ -107,22 +107,24 @@ class _OperationalSettingsScreenState
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Persentase Pajak',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.w500),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 'Contoh standar di Indonesia: 11%',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
-                                ),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
                               ),
                             ],
                           ),
@@ -173,10 +175,10 @@ class _OperationalSettingsScreenState
                     ),
                     subtitle: Text(
                       'Otomatis menghitung sisa stok dan memotong stok saat transaksi',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
                     ),
                     value: settings.enableStockManagement,
                     onChanged: (val) {
@@ -197,10 +199,11 @@ class _OperationalSettingsScreenState
                       ),
                       subtitle: Text(
                         'Memperbolehkan kasir memasukkan produk ke keranjang meskipun stoknya 0',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
                       ),
                       value: settings.allowZeroStockSales,
                       onChanged: (val) {
@@ -233,10 +236,10 @@ class _OperationalSettingsScreenState
                     ),
                     subtitle: Text(
                       'Otomatis mencetak struk setelah transaksi pembayaran berhasil diproses',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
                     ),
                     value: settings.autoPrintReceipt,
                     onChanged: (val) {
@@ -260,11 +263,10 @@ class _OperationalSettingsScreenState
                       selectedPrinter == null
                           ? 'Belum ada printer dipilih. Ketuk untuk memilih printer Bluetooth/USB.'
                           : '${selectedPrinter.name} • ${selectedPrinter.type == PrinterConnectionType.usb ? 'USB' : 'Bluetooth'}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color:
-                            Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/profile/printer-settings'),

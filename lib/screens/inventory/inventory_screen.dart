@@ -205,8 +205,7 @@ class InventoryScreen extends ConsumerWidget {
                             isFiltered
                                 ? 'Barang tidak ditemukan'
                                 : 'Belum ada barang di inventaris',
-                            style: TextStyle(
-                              fontSize: 15,
+                            style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w600,
                               color: scheme.onSurface,
                             ),
@@ -217,8 +216,7 @@ class InventoryScreen extends ConsumerWidget {
                                 ? 'Coba ubah kata kunci pencarian atau filter kategori.'
                                 : 'Tambahkan produk pertama untuk mulai berjualan.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
+                            style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
@@ -331,16 +329,15 @@ class InventoryScreen extends ConsumerWidget {
             children: [
               Text(
                 'Ditemukan ${result.sukses} barang valid dari file Excel.',
-                style: const TextStyle(fontSize: 16),
+                style: Theme.of(ctx).textTheme.bodyLarge,
               ),
               if (result.dilewati > 0) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   '${result.dilewati} baris dilewati (kosong / header / data tidak valid).',
-                  style: TextStyle(
-                    color: dialogSemantic.warning,
-                    fontSize: 13,
-                  ),
+                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                        color: dialogSemantic.warning,
+                      ),
                 ),
               ],
               const SizedBox(height: AppSpacing.lg),

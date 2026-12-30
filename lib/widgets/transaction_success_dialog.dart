@@ -140,7 +140,9 @@ class _TransactionSuccessDialogState
     // Mulai muat preferensi lebih awal dan tahan provider selama dialog hidup.
     ref.watch(printerSettingsNotifierProvider);
     ref.watch(storeSettingsNotifierProvider);
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
     final semantic = AppSemanticColors.of(context);
     final taxLabel = widget.taxPercentage.toStringAsFixed(
       widget.taxPercentage.truncateToDouble() == widget.taxPercentage ? 0 : 1,
@@ -227,16 +229,17 @@ class _TransactionSuccessDialogState
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Kembalian:',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  style: textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 Text(
                   CurrencyFormatter.formatRupiah(widget.kembalian),
                   style: AppTypography.tabular(
-                    TextStyle(
+                    textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
-                      fontSize: 16,
                       color: semantic.success,
                     ),
                   ),
@@ -265,8 +268,7 @@ class _TransactionSuccessDialogState
                 Expanded(
                   child: Text(
                     _printing ? 'Mencetak struk...' : (_printStatus ?? ''),
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: textTheme.bodySmall?.copyWith(
                       color:
                           _printFailed ? scheme.error : scheme.onSurfaceVariant,
                     ),

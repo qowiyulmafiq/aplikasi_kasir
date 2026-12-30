@@ -68,18 +68,18 @@ class InventoryItemCard extends ConsumerWidget {
                     children: [
                       Text(
                         barang.nama,
-                        style: (theme.textTheme.titleSmall ??
-                                const TextStyle(fontSize: 14))
-                            .copyWith(fontWeight: FontWeight.w700),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         barang.kategori,
-                        style: (theme.textTheme.labelSmall ??
-                                const TextStyle(fontSize: 11))
-                            .copyWith(color: scheme.onSurfaceVariant),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -92,9 +92,7 @@ class InventoryItemCard extends ConsumerWidget {
                 Text(
                   CurrencyFormatter.formatRupiah(barang.harga),
                   style: AppTypography.tabular(
-                    (theme.textTheme.titleSmall ??
-                            const TextStyle(fontSize: 14))
-                        .copyWith(
+                    theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: scheme.primary,
                     ),
@@ -165,11 +163,10 @@ class InventoryItemCard extends ConsumerWidget {
       child: Text(
         text,
         style: AppTypography.tabular(
-          TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            color: fg,
-          ),
+          Theme.of(context).textTheme.labelSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: fg,
+              ),
         ),
       ),
     );
