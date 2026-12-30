@@ -241,6 +241,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
+  Widget _buildEmptyIcon(ColorScheme scheme, IconData icon) {
+    return Container(
+      width: 64,
+      height: 64,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, size: 28, color: scheme.onSurfaceVariant),
+    );
+  }
+
   Widget _buildEmptyListState(
     BuildContext context, {
     required bool isSearchEmpty,
@@ -249,12 +262,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     if (isSearchEmpty) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.xl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.search_off, size: 52, color: scheme.outlineVariant),
-              const SizedBox(height: 12),
+              _buildEmptyIcon(scheme, Icons.search_off),
+              const SizedBox(height: AppSpacing.md),
               Text(
                 'Transaksi tidak ditemukan',
                 style: TextStyle(
@@ -263,7 +276,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   color: scheme.onSurface,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 'Coba periksa kembali ID transaksi yang dicari.',
                 textAlign: TextAlign.center,
@@ -283,16 +296,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.receipt_long_outlined,
-              size: 52,
-              color: scheme.outlineVariant,
-            ),
-            const SizedBox(height: 12),
+            _buildEmptyIcon(scheme, Icons.receipt_long_outlined),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'Belum ada transaksi',
               style: TextStyle(
@@ -301,7 +310,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 color: scheme.onSurface,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               'Transaksi pada periode ini akan muncul di sini.',
               textAlign: TextAlign.center,
@@ -316,23 +325,23 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Widget _buildEmptyDetailPane(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.receipt_long_outlined,
-            size: 56,
-            color: scheme.outlineVariant,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Pilih transaksi untuk melihat rincian',
-            style: TextStyle(
-              fontSize: 15,
-              color: scheme.onSurfaceVariant,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildEmptyIcon(scheme, Icons.receipt_long_outlined),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Pilih transaksi untuk melihat rincian',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -359,81 +368,158 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           bottom: BorderSide(color: scheme.outlineVariant),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                flex: 3,
-                child: _buildSummaryCard(
-                  context,
-                  omzetLabel,
-                  CurrencyFormatter.formatRupiah(revenue),
-                  Icons.monetization_on_outlined,
-                  semantic.success,
+      child: Container(
+        key: const ValueKey('historyHeroSummaryCard'),
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: cardSurface,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    omzetLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: (theme.textTheme.labelMedium ??
+                            const TextStyle(fontSize: 12))
+                        .copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: semantic.infoContainer,
+                    borderRadius: BorderRadius.circular(AppRadius.full),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.receipt_long_outlined,
+                        size: 14,
+                        color: semantic.onInfoContainer,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        '$count transaksi',
+                        style: AppTypography.tabular(
+                          TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: semantic.onInfoContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                CurrencyFormatter.formatRupiah(revenue),
+                maxLines: 1,
+                style: AppTypography.tabular(
+                  (theme.textTheme.headlineSmall ?? const TextStyle()).copyWith(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    color: scheme.onSurface,
+                  ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                flex: 2,
-                child: _buildSummaryCard(
-                  context,
-                  'Transaksi Aktif',
-                  count.toString(),
-                  Icons.receipt_long_outlined,
-                  semantic.info,
-                ),
-              ),
-            ],
-          ),
-          if (breakdown.hasAny) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              decoration: BoxDecoration(
-                color: cardSurface,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: scheme.outlineVariant),
-              ),
-              child: Wrap(
-                spacing: AppSpacing.md,
+            ),
+            if (breakdown.hasAny) ...[
+              const SizedBox(height: AppSpacing.md),
+              _buildPaymentRatioBar(breakdown, scheme, semantic),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.lg,
                 runSpacing: AppSpacing.xs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _buildPaymentMetric(
-                    Icons.payments_outlined,
+                    semantic.success,
                     'Tunai',
                     breakdown.tunai,
                     scheme,
                   ),
                   _buildPaymentMetric(
-                    Icons.qr_code_2,
+                    scheme.primary,
                     'QRIS/Transfer',
                     breakdown.qris,
                     scheme,
                   ),
                   if (breakdown.lainnya > 0)
                     _buildPaymentMetric(
-                      Icons.account_balance_wallet_outlined,
+                      semantic.warning,
                       'Lainnya',
                       breakdown.lainnya,
                       scheme,
                     ),
                 ],
               ),
-            ),
+            ],
           ],
-        ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaymentRatioBar(
+    PaymentBreakdown breakdown,
+    ColorScheme scheme,
+    AppSemanticColors semantic,
+  ) {
+    final segments = <(int amount, Color color)>[
+      if (breakdown.tunai > 0) (breakdown.tunai, semantic.success),
+      if (breakdown.qris > 0) (breakdown.qris, scheme.primary),
+      if (breakdown.lainnya > 0) (breakdown.lainnya, semantic.warning),
+    ];
+    final total = segments.fold<int>(0, (sum, s) => sum + s.$1);
+    if (total <= 0) return const SizedBox.shrink();
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.full),
+      child: SizedBox(
+        key: const ValueKey('historyPaymentRatioBar'),
+        height: AppSpacing.xs,
+        child: Row(
+          children: [
+            for (var i = 0; i < segments.length; i++) ...[
+              if (i > 0) const SizedBox(width: 2),
+              Expanded(
+                flex: ((segments[i].$1 * 1000) / total).round().clamp(1, 1000),
+                child: ColoredBox(
+                  color: segments[i].$2,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildPaymentMetric(
-    IconData icon,
+    Color dotColor,
     String label,
     int amount,
     ColorScheme scheme,
@@ -441,74 +527,26 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: scheme.onSurfaceVariant),
+        Container(
+          width: AppSpacing.sm,
+          height: AppSpacing.sm,
+          decoration: BoxDecoration(
+            color: dotColor,
+            shape: BoxShape.circle,
+          ),
+        ),
         const SizedBox(width: AppSpacing.xs),
         Text(
           '$label: ',
-          style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
         ),
         Text(
           CurrencyFormatter.formatRupiah(amount),
           style: AppTypography.tabular(
-            const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+            const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildSummaryCard(
-    BuildContext context,
-    String title,
-    String value,
-    IconData icon,
-    Color color,
-  ) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final cardSurface = theme.brightness == Brightness.dark
-        ? scheme.surfaceContainerLow
-        : scheme.surfaceContainerLowest;
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: cardSurface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: color, size: 18),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  title,
-                  style:
-                      TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              maxLines: 1,
-              style: AppTypography.tabular(
-                const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1159,7 +1197,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ),
           ),
         ],
-        const Divider(height: 24, thickness: 1),
+        const _DashedDivider(verticalPadding: AppSpacing.md),
 
         // Scrollable item list only; header & footer stay pinned.
         Expanded(
@@ -1219,7 +1257,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Divider(height: 24, thickness: 1),
+              const _DashedDivider(verticalPadding: AppSpacing.md),
               if (trx.subtotal != null && (trx.pajak ?? 0) > 0) ...[
                 _buildSnapshotRow(
                   'Subtotal',
@@ -1391,6 +1429,43 @@ class _DayGroup {
 
   int get activeSubtotal =>
       items.where(isTransactionActive).fold(0, (sum, t) => sum + t.totalHarga);
+}
+
+/// Garis pemisah putus-putus halus bergaya struk kasir.
+class _DashedDivider extends StatelessWidget {
+  const _DashedDivider({this.verticalPadding = AppSpacing.md});
+
+  final double verticalPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.outlineVariant;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: verticalPadding),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          if (!width.isFinite || width <= 0) {
+            return Divider(height: 1, color: color);
+          }
+          const dashWidth = 4.0;
+          const dashGap = 4.0;
+          final count = (width / (dashWidth + dashGap)).floor().clamp(1, 200);
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: List.generate(
+              count,
+              (_) => SizedBox(
+                width: dashWidth,
+                height: 1,
+                child: ColoredBox(color: color),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 /// Tombol cetak ulang struk dari snapshot transaksi di riwayat.

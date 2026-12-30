@@ -155,6 +155,9 @@ void main() {
     expect(find.text('Budi'), findsOneWidget);
 
     // Total Omzet = 10.000 + 18.000 = Rp 28.000 (also day subtotal).
+    expect(find.byKey(const ValueKey('historyHeroSummaryCard')), findsOneWidget);
+    expect(find.byKey(const ValueKey('historyPaymentRatioBar')), findsOneWidget);
+    expect(find.text('2 transaksi'), findsOneWidget);
     expect(find.text('Rp 28.000'), findsAtLeastNWidgets(2));
     expect(find.text('Tunai: '), findsOneWidget);
     expect(find.text('QRIS/Transfer: '), findsOneWidget);
@@ -219,6 +222,9 @@ void main() {
     await pumpHistory(tester, const Size(1280, 800));
 
     expect(find.byType(VerticalDivider), findsOneWidget);
+    expect(find.byKey(const ValueKey('historyHeroSummaryCard')), findsOneWidget);
+    expect(find.byKey(const ValueKey('historyPaymentRatioBar')), findsNothing);
+    expect(find.text('0 transaksi'), findsOneWidget);
     expect(find.text('Belum ada transaksi'), findsOneWidget);
     expect(find.text('Pilih transaksi untuk melihat rincian'), findsOneWidget);
     expect(tester.takeException(), isNull);

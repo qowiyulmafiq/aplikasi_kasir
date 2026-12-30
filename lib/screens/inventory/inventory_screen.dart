@@ -176,25 +176,62 @@ class InventoryScreen extends ConsumerWidget {
               data: (daftarBarang) {
                 // Tampilan jika data kosong (atau tidak ditemukan saat mencari)
                 if (daftarBarang.isEmpty) {
+                  final isFiltered =
+                      searchQuery.isNotEmpty || selectedCategory != 'Semua';
                   return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          searchQuery.isNotEmpty || selectedCategory != 'Semua'
-                              ? Icons.search_off
-                              : Icons.inventory_2_outlined,
-                          size: 80,
-                          color: scheme.outlineVariant,
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        Text(
-                          searchQuery.isNotEmpty || selectedCategory != 'Semua'
-                              ? 'Barang tidak ditemukan.'
-                              : 'Belum ada barang di inventaris.',
-                          style: TextStyle(color: scheme.onSurfaceVariant),
-                        ),
-                      ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xl),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHigh,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              isFiltered
+                                  ? Icons.search_off
+                                  : Icons.inventory_2_outlined,
+                              size: 28,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            isFiltered
+                                ? 'Barang tidak ditemukan'
+                                : 'Belum ada barang di inventaris',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            isFiltered
+                                ? 'Coba ubah kata kunci pencarian atau filter kategori.'
+                                : 'Tambahkan produk pertama untuk mulai berjualan.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          if (!isFiltered) ...[
+                            const SizedBox(height: AppSpacing.lg),
+                            FilledButton.tonalIcon(
+                              onPressed: () => context.push('/inventory/add'),
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text('Tambah Barang'),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   );
                 }

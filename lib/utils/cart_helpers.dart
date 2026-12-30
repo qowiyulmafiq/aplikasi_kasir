@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/database/app_database.dart';
@@ -25,7 +26,7 @@ bool addBarangToCart(BuildContext context, WidgetRef ref, BarangData barang) {
       SnackBar(
         content: Text(
             'Stok "${barang.nama}" tidak mencukupi! (Sisa: ${barang.stok})'),
-        backgroundColor: Colors.red,
+        backgroundColor: Theme.of(context).colorScheme.error,
         duration: const Duration(seconds: 2),
       ),
     );
@@ -33,5 +34,6 @@ bool addBarangToCart(BuildContext context, WidgetRef ref, BarangData barang) {
   }
 
   ref.read(cartProvider.notifier).addItem(barang);
+  HapticFeedback.selectionClick();
   return true;
 }

@@ -54,6 +54,7 @@ class InventoryItemCard extends ConsumerWidget {
                       child: ProductImageWidget(
                         imagePath: barang.gambarPath,
                         namaBarang: barang.nama,
+                        kategori: barang.kategori,
                         width: 60,
                         height: 60,
                         fit: BoxFit.cover,

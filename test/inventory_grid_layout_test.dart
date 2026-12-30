@@ -133,8 +133,48 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Stok: 85'), findsOneWidget);
+    expect(find.text('PI'), findsOneWidget);
     await tester.tap(find.byType(InventoryItemCard));
     expect(tapped?.id, _sampleItems.first.id);
     expect(tester.takeException(), isNull);
+  });
+
+  test('ProductImageWidget extracts clean initials and stable category tone',
+      () {
+    expect(ProductImageWidget.extractInitials('Kopi Hitam'), 'KH');
+    expect(ProductImageWidget.extractInitials('Roti Bakar Keju'), 'RB');
+    expect(ProductImageWidget.extractInitials('Espresso'), 'ES');
+    expect(ProductImageWidget.extractInitials('  !!! '), '?');
+
+    final light1 = ProductImageWidget.resolveTone(
+      kategori: 'Minuman',
+      namaBarang: 'Kopi',
+      brightness: Brightness.light,
+    );
+    final light2 = ProductImageWidget.resolveTone(
+      kategori: ' minuman ',
+      namaBarang: 'Teh',
+      brightness: Brightness.light,
+    );
+    final dark = ProductImageWidget.resolveTone(
+      kategori: 'Minuman',
+      namaBarang: 'Kopi',
+      brightness: Brightness.dark,
+    );
+    expect(light1, equals(light2));
+    expect(light1, isNot(equals(dark)));
+
+    // Kategori utama (Minuman, Makanan, Camilan) tersebar ke warna tonal berbeda.
+    final makananTone = ProductImageWidget.resolveTone(
+      kategori: 'Makanan',
+      namaBarang: 'Nasi Goreng',
+      brightness: Brightness.light,
+    );
+    final camilanTone = ProductImageWidget.resolveTone(
+      kategori: 'Camilan',
+      namaBarang: 'Kentang Goreng',
+      brightness: Brightness.light,
+    );
+    expect({light1, makananTone, camilanTone}.length, greaterThanOrEqualTo(2));
   });
 }

@@ -369,6 +369,7 @@ class _CashierHorizontalProductCard extends StatelessWidget {
                     ProductImageWidget(
                       imagePath: barang.gambarPath,
                       namaBarang: barang.nama,
+                      kategori: barang.kategori,
                       width: imageSize,
                       height: imageSize,
                       fit: BoxFit.cover,

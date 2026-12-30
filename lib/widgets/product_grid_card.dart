@@ -59,17 +59,28 @@ class ProductGridCard extends StatelessWidget {
       elevation: 0,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      color: isSelected ? scheme.primaryContainer : defaultCardColor,
+      color: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(borderRadius),
-        side: BorderSide(
-          color: isSelected ? scheme.primary : scheme.outlineVariant,
-          width: isSelected ? 1.5 : 1,
-        ),
       ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: isSelected ? scheme.primaryContainer : defaultCardColor,
+        ),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(borderRadius),
+          border: Border.all(
+            color: isSelected ? scheme.primary : scheme.outlineVariant,
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
           InkWell(
             onTap: onTap,
             overlayColor: WidgetStatePropertyAll(
@@ -88,6 +99,7 @@ class ProductGridCard extends StatelessWidget {
                         ProductImageWidget(
                           imagePath: barang.gambarPath,
                           namaBarang: barang.nama,
+                          kategori: barang.kategori,
                           width: double.infinity,
                           height: imageHeight,
                           fit: BoxFit.cover,
@@ -188,7 +200,9 @@ class ProductGridCard extends StatelessWidget {
               right: AppSpacing.sm,
               child: IgnorePointer(child: topRightOverlay!),
             ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -228,13 +242,21 @@ class ProductQtyBadge extends StatelessWidget {
           ),
         ],
       ),
-      child: Text(
-        '$quantity',
-        style: AppTypography.tabular(
-          TextStyle(
-            color: scheme.onPrimary,
-            fontSize: dense ? 10 : 12,
-            fontWeight: FontWeight.w800,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 140),
+        transitionBuilder: (child, animation) => ScaleTransition(
+          scale: animation,
+          child: FadeTransition(opacity: animation, child: child),
+        ),
+        child: Text(
+          '$quantity',
+          key: ValueKey(quantity),
+          style: AppTypography.tabular(
+            TextStyle(
+              color: scheme.onPrimary,
+              fontSize: dense ? 10 : 12,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
       ),

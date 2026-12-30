@@ -218,28 +218,54 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   Center(child: Text('Terjadi kesalahan: $error')),
               data: (daftarBarang) {
                 if (daftarBarang.isEmpty) {
+                  final isFiltered =
+                      searchQuery.isNotEmpty || selectedCategory != 'Semua';
                   return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          searchQuery.isNotEmpty || selectedCategory != 'Semua'
-                              ? Icons.search_off
-                              : Icons.inventory_2_outlined,
-                          size: 80,
-                          color: Theme.of(context).colorScheme.outlineVariant,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          searchQuery.isNotEmpty || selectedCategory != 'Semua'
-                              ? 'Produk tidak ditemukan.'
-                              : 'Belum ada produk di katalog.',
-                          style: TextStyle(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant),
-                        ),
-                      ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xl),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHigh,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              isFiltered
+                                  ? Icons.search_off
+                                  : Icons.inventory_2_outlined,
+                              size: 28,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            isFiltered
+                                ? 'Produk tidak ditemukan'
+                                : 'Belum ada produk di katalog',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            isFiltered
+                                ? 'Coba kata kunci lain atau pilih kategori Semua.'
+                                : 'Tambahkan produk melalui menu Inventaris.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }
@@ -292,6 +318,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                       child: ProductImageWidget(
                                         imagePath: barang.gambarPath,
                                         namaBarang: barang.nama,
+                                        kategori: barang.kategori,
                                         width: 60,
                                         height: 60,
                                         fit: BoxFit.cover,

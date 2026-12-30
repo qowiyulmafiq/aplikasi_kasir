@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/layout/cashier_breakpoints.dart';
@@ -98,17 +99,26 @@ class CashierOrderPane extends ConsumerWidget {
           Expanded(
             child: cart.isEmpty
                 ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(AppSpacing.md),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            Icons.shopping_cart_outlined,
-                            size: 40,
-                            color: scheme.outline,
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHigh,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.shopping_cart_outlined,
+                              size: 24,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
-                          const SizedBox(height: AppSpacing.md),
+                          const SizedBox(height: AppSpacing.sm),
                           Text(
                             'Belum ada item',
                             textAlign: TextAlign.center,
@@ -147,8 +157,10 @@ class CashierOrderPane extends ConsumerWidget {
                       final item = cart[index];
                       return _OrderLine(
                         item: item,
-                        onDecrease: () =>
-                            cartNotifier.decreaseItem(item.barang),
+                        onDecrease: () {
+                          HapticFeedback.selectionClick();
+                          cartNotifier.decreaseItem(item.barang);
+                        },
                         onIncrease: () =>
                             addBarangToCart(context, ref, item.barang),
                       );
@@ -421,17 +433,33 @@ class _TotalRow extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
-              child: Text(
-                CurrencyFormatter.formatRupiah(amount),
-                maxLines: 1,
-                style: AppTypography.tabular(
-                  TextStyle(
-                    fontSize: isTotal ? 22 : 12,
-                    fontWeight: isTotal ? FontWeight.w800 : FontWeight.w600,
-                    color: isTotal ? scheme.primary : scheme.onSurface,
-                  ),
-                ),
-              ),
+              child: isTotal
+                  ? AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 150),
+                      child: Text(
+                        CurrencyFormatter.formatRupiah(amount),
+                        key: ValueKey(amount),
+                        maxLines: 1,
+                        style: AppTypography.tabular(
+                          TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ),
+                    )
+                  : Text(
+                      CurrencyFormatter.formatRupiah(amount),
+                      maxLines: 1,
+                      style: AppTypography.tabular(
+                        TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
             ),
           ),
         ],

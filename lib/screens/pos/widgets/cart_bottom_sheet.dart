@@ -1345,6 +1345,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     );
 
     if (!mounted || transactionId == null) return;
+    HapticFeedback.mediumImpact();
     Navigator.pop(context);
 
     // Dialog memakai snapshot transaksi yang baru tersimpan; auto-print dan
