@@ -50,11 +50,6 @@ class InventoryScreen extends ConsumerWidget {
             tooltip: 'Sync Google Sheets',
             onPressed: () => _handleQuickSync(context, ref),
           ),
-          IconButton(
-            icon: const Icon(Icons.category_outlined),
-            tooltip: 'Kelola Kategori',
-            onPressed: () => CategoryManagementSheet.show(context),
-          ),
           const SizedBox(width: AppSpacing.sm),
         ],
       ),

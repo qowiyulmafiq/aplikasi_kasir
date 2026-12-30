@@ -231,7 +231,7 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
                             height: 4,
                             decoration: BoxDecoration(
                               color: Theme.of(context).colorScheme.outlineVariant,
-                              borderRadius: BorderRadius.circular(2),
+                              borderRadius: BorderRadius.circular(AppRadius.full),
                             ),
                           ),
                           const SizedBox(height: 12),

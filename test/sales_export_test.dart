@@ -239,9 +239,24 @@ void main() {
 
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.text('Ekspor Laporan Penjualan'), findsOneWidget);
+    expect(find.byKey(const ValueKey('exportPreviewFileName')), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('exportPreviewFileName')))
+          .data,
+      endsWith('.pdf'),
+    );
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('exportFormat_excel')));
     await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('exportPreviewFileName')))
+          .data,
+      endsWith('.xlsx'),
+    );
 
     await tester.tap(find.byKey(const ValueKey('exportSaveButton')));
     await tester.pumpAndSettle();

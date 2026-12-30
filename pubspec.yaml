@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
 
   cupertino_icons: ^1.0.2
   google_fonts: ^6.1.0
@@ -26,7 +28,7 @@ dependencies:
   image_picker: ^1.1.2
   path_provider: ^2.1.2
   path: ^1.9.0
-  intl: ^0.20.3
+  intl: ^0.20.2
   # Import Data & File Picker
   file_picker: ^8.0.0
   excel: ^4.0.0

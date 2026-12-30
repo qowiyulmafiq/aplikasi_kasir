@@ -66,7 +66,7 @@ class SalesExportSheet extends ConsumerStatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
       ),
       clipBehavior: Clip.antiAlias,
       builder: (sheetCtx) {
@@ -201,10 +201,12 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
     final isEmpty = preview.transactions.isEmpty;
     final isBusy = _busyDelivery != null;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    return PopScope(
+      canPop: !isBusy,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         if (!widget.isDialog)
           Center(
             child: Container(
@@ -314,6 +316,32 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                             fontWeight: FontWeight.w500,
                           ),
                         ),
+                      ] else ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.insert_drive_file_outlined,
+                              size: 14,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: Text(
+                                preview.suggestedFileName(_format),
+                                key: const ValueKey('exportPreviewFileName'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.tabular(
+                                  TextStyle(
+                                    fontSize: 11.5,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ],
                   ),
@@ -338,33 +366,20 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                     _buildPeriodChip('7 Hari', DateFilter.last7Days),
                     _buildPeriodChip('Bulan Ini', DateFilter.thisMonth),
                     AppChoiceChip(
-                      label: 'Pilih Tanggal',
+                      label: (_dateFilter == DateFilter.custom &&
+                              _customRange != null)
+                          ? DateFormatter.formatDateRangeShort(_customRange!)
+                          : 'Pilih Tanggal',
                       icon: Icons.date_range,
                       selected: _dateFilter == DateFilter.custom,
-                      onSelected: (_) => _pickCustomDateRange(),
+                      onSelected: (_) {
+                        if (isBusy) return;
+                        _pickCustomDateRange();
+                      },
                     ),
                     _buildPeriodChip('Semua', DateFilter.all),
                   ],
                 ),
-                if (_dateFilter == DateFilter.custom &&
-                    _customRange != null) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ActionChip(
-                      avatar: Icon(
-                        Icons.edit_calendar,
-                        size: 16,
-                        color: scheme.primary,
-                      ),
-                      label: Text(
-                        DateFormatter.formatDateRangeShort(_customRange!),
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      onPressed: isBusy ? null : _pickCustomDateRange,
-                    ),
-                  ),
-                ],
 
                 const SizedBox(height: AppSpacing.lg),
                 Text(
@@ -513,13 +528,20 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                         ? null
                         : () => _runExport(SalesExportDelivery.save),
                     icon: _busyDelivery == SalesExportDelivery.save
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: scheme.primary,
+                            ),
                           )
                         : const Icon(Icons.save_alt_outlined, size: 18),
-                    label: const Text('Simpan'),
+                    label: Text(
+                      _busyDelivery == SalesExportDelivery.save
+                          ? 'Menyimpan...'
+                          : 'Simpan',
+                    ),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 48),
                       shape: RoundedRectangleBorder(
@@ -536,13 +558,20 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
                         ? null
                         : () => _runExport(SalesExportDelivery.share),
                     icon: _busyDelivery == SalesExportDelivery.share
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           )
                         : const Icon(Icons.share_outlined, size: 18),
-                    label: const Text('Bagikan'),
+                    label: Text(
+                      _busyDelivery == SalesExportDelivery.share
+                          ? 'Menyiapkan...'
+                          : 'Bagikan',
+                    ),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(0, 48),
                       shape: RoundedRectangleBorder(
@@ -556,6 +585,7 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
           ),
         ),
       ],
+      ),
     );
   }
 
@@ -584,57 +614,81 @@ class _SalesExportSheetState extends ConsumerState<SalesExportSheet> {
     final scheme = Theme.of(context).colorScheme;
     final selected = _format == format;
 
-    return Material(
-      color: selected ? scheme.primaryContainer : cardSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        side: BorderSide(
-          color: selected ? scheme.primary : scheme.outlineVariant,
-          width: selected ? 1.5 : 1,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: ValueKey('exportFormat_${format.name}'),
-        onTap: _busyDelivery != null
-            ? null
-            : () => setState(() {
-                  _format = format;
-                  _errorMessage = null;
-                }),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.md,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Format $shortLabel, $hint',
+      child: Material(
+        color: selected ? scheme.primaryContainer : cardSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: BorderSide(
+            color: selected ? scheme.primary : scheme.outlineVariant,
+            width: selected ? 1.5 : 1,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('exportFormat_${format.name}'),
+          onTap: _busyDelivery != null
+              ? null
+              : () => setState(() {
+                    _format = format;
+                    _errorMessage = null;
+                  }),
+          child: Stack(
             children: [
-              Icon(
-                icon,
-                size: 22,
-                color: selected
-                    ? scheme.onPrimaryContainer
-                    : scheme.onSurfaceVariant,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                shortLabel,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
+              SizedBox(
+                width: double.infinity,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.md,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        icon,
+                        size: 22,
+                        color: selected
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        shortLabel,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: selected
+                              ? scheme.onPrimaryContainer
+                              : scheme.onSurface,
+                        ),
+                      ),
+                      Text(
+                        hint,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: selected
+                              ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              Text(
-                hint,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: selected
-                      ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
-                      : scheme.onSurfaceVariant,
+              if (selected)
+                Positioned(
+                  top: AppSpacing.xs,
+                  right: AppSpacing.xs,
+                  child: Icon(
+                    Icons.check_circle,
+                    size: 16,
+                    color: scheme.primary,
+                  ),
                 ),
-              ),
             ],
           ),
         ),

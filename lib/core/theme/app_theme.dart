@@ -479,6 +479,23 @@ class AppTheme {
           side: BorderSide(color: scheme.outlineVariant),
         ),
       ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: dialogSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        headerBackgroundColor: scheme.primary,
+        headerForegroundColor: scheme.onPrimary,
+        rangePickerBackgroundColor: dialogSurface,
+        rangePickerSurfaceTintColor: Colors.transparent,
+        rangePickerHeaderBackgroundColor: scheme.primary,
+        rangePickerHeaderForegroundColor: scheme.onPrimary,
+        rangeSelectionBackgroundColor: scheme.primaryContainer,
+        todayBorder: BorderSide(color: scheme.primary),
+      ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: navSurface,
         surfaceTintColor: Colors.transparent,

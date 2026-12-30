@@ -112,6 +112,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final transactionsAsync = ref.watch(transactionsStreamProvider);
+    final isInitialLoading =
+        transactionsAsync.isLoading && !transactionsAsync.hasValue;
     final transactions = ref.watch(filteredTransactionsProvider);
     final revenue = ref.watch(filteredRevenueProvider);
     final count = ref.watch(filteredTransactionCountProvider);
@@ -152,10 +155,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ),
         _buildFilterSection(context, dateFilter, customRange),
         Expanded(
-          child: transactions.isEmpty
-              ? _buildEmptyListState(context,
-                  isSearchEmpty: searchQuery.isNotEmpty)
-              : ListView.builder(
+          child: isInitialLoading
+              ? const Center(child: CircularProgressIndicator())
+              : transactions.isEmpty
+                  ? _buildEmptyListState(context,
+                      isSearchEmpty: searchQuery.isNotEmpty)
+                  : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                   itemCount: flatEntries.length,
                   itemBuilder: (context, index) {
@@ -974,7 +979,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       useRootNavigator: true,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
       ),
       builder: (sheetCtx) {
         return DraggableScrollableSheet(
@@ -1053,7 +1058,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
                 color: scheme.outlineVariant,
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: BorderRadius.circular(AppRadius.full),
               ),
             ),
           ),

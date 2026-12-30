@@ -508,6 +508,8 @@ class SalesExportService {
     const border = PdfColor.fromInt(0xFFC5D4DC);
     const rowAlt = PdfColor.fromInt(0xFFF4F8FA);
     const success = PdfColor.fromInt(0xFF147A4C);
+    const danger = PdfColor.fromInt(0xFFBA1A1A);
+    const muted = PdfColor.fromInt(0xFF7B8B97);
     final breakdown = report.paymentBreakdown;
 
     final trxHeaders = <String>[
@@ -519,21 +521,92 @@ class SalesExportService {
       'Total',
     ];
 
-    final trxRows = report.transactions.map((t) {
-      final isActive = isTransactionActive(t);
-      return <String>[
-        _formatTrxId(t.id),
-        DateFormatter.formatDateTimeId(t.tanggalTransaksi),
-        _pdfSafe(
-          (t.namaKasir != null && t.namaKasir!.trim().isNotEmpty)
-              ? t.namaKasir!.trim()
-              : '-',
-        ),
-        _paymentLabel(t.metodePembayaran),
-        if (report.includeCancelled) (isActive ? 'Selesai' : 'Dibatalkan'),
-        CurrencyFormatter.formatRupiah(t.totalHarga),
-      ];
-    }).toList();
+    final trxTableRows = <pw.TableRow>[
+      pw.TableRow(
+        repeat: true,
+        decoration: const pw.BoxDecoration(color: navy),
+        children: [
+          for (var i = 0; i < trxHeaders.length; i++)
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 6,
+                vertical: 5,
+              ),
+              child: pw.Align(
+                alignment: i == trxHeaders.length - 1
+                    ? pw.Alignment.centerRight
+                    : (report.includeCancelled && i == 4
+                        ? pw.Alignment.center
+                        : pw.Alignment.centerLeft),
+                child: pw.Text(
+                  trxHeaders[i],
+                  style: pw.TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.white,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+      for (var rowIdx = 0; rowIdx < report.transactions.length; rowIdx++)
+        () {
+          final t = report.transactions[rowIdx];
+          final isActive = isTransactionActive(t);
+          final textColor = isActive ? PdfColors.black : muted;
+          final cells = <String>[
+            _formatTrxId(t.id),
+            DateFormatter.formatDateTimeId(t.tanggalTransaksi),
+            _pdfSafe(
+              (t.namaKasir != null && t.namaKasir!.trim().isNotEmpty)
+                  ? t.namaKasir!.trim()
+                  : '-',
+            ),
+            _paymentLabel(t.metodePembayaran),
+            if (report.includeCancelled) (isActive ? 'Selesai' : 'Dibatalkan'),
+            CurrencyFormatter.formatRupiah(t.totalHarga),
+          ];
+          return pw.TableRow(
+            decoration: rowIdx.isOdd
+                ? const pw.BoxDecoration(color: rowAlt)
+                : null,
+            children: [
+              for (var col = 0; col < cells.length; col++)
+                pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 5,
+                  ),
+                  child: pw.Align(
+                    alignment: col == cells.length - 1
+                        ? pw.Alignment.centerRight
+                        : (report.includeCancelled && col == 4
+                            ? pw.Alignment.center
+                            : pw.Alignment.centerLeft),
+                    child: pw.Text(
+                      cells[col],
+                      style: pw.TextStyle(
+                        fontSize: 8.2,
+                        color: (report.includeCancelled && col == 4 && !isActive)
+                            ? danger
+                            : textColor,
+                        fontWeight:
+                            (report.includeCancelled && col == 4 && !isActive)
+                                ? pw.FontWeight.bold
+                                : pw.FontWeight.normal,
+                        decoration:
+                            (!isActive && col == cells.length - 1)
+                                ? pw.TextDecoration.lineThrough
+                                : pw.TextDecoration.none,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        }(),
+    ];
 
     final detailRows = <List<String>>[];
     if (report.includeItemDetails) {
@@ -724,30 +797,8 @@ class SalesExportService {
             ),
           ),
           pw.SizedBox(height: 6),
-          pw.TableHelper.fromTextArray(
-            headers: trxHeaders,
-            data: trxRows,
-            headerStyle: pw.TextStyle(
-              fontSize: 8.5,
-              fontWeight: pw.FontWeight.bold,
-              color: PdfColors.white,
-            ),
-            headerDecoration: const pw.BoxDecoration(color: navy),
-            cellStyle: const pw.TextStyle(fontSize: 8.2),
-            cellPadding: const pw.EdgeInsets.symmetric(
-              horizontal: 6,
-              vertical: 5,
-            ),
-            oddRowDecoration: const pw.BoxDecoration(color: rowAlt),
+          pw.Table(
             border: pw.TableBorder.all(color: border, width: 0.5),
-            cellAlignments: {
-              0: pw.Alignment.centerLeft,
-              1: pw.Alignment.centerLeft,
-              2: pw.Alignment.centerLeft,
-              3: pw.Alignment.centerLeft,
-              if (report.includeCancelled) 4: pw.Alignment.center,
-              trxHeaders.length - 1: pw.Alignment.centerRight,
-            },
             columnWidths: report.includeCancelled
                 ? {
                     0: const pw.FixedColumnWidth(66),
@@ -764,6 +815,7 @@ class SalesExportService {
                     3: const pw.FixedColumnWidth(76),
                     4: const pw.FixedColumnWidth(84),
                   },
+            children: trxTableRows,
           ),
           pw.Container(
             padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -797,6 +849,13 @@ class SalesExportService {
               ],
             ),
           ),
+          if (report.includeCancelled && report.totalCancelledInPeriod > 0) ...[
+            pw.SizedBox(height: 4),
+            pw.Text(
+              '* Transaksi berstatus Dibatalkan tidak dihitung dalam Total Omzet Aktif.',
+              style: const pw.TextStyle(fontSize: 7.5, color: slate),
+            ),
+          ],
 
           if (detailRows.isNotEmpty) ...[
             pw.SizedBox(height: 16),

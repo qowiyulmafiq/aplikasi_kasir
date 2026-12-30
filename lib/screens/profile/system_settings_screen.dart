@@ -89,43 +89,44 @@ class SystemSettingsScreen extends ConsumerWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(16.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Gaya Tata Letak',
-                                style: TextStyle(fontSize: 16)),
-                            const SizedBox(height: 4),
-                            Text('Ubah cara barang ditampilkan',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant)),
-                          ],
+                      const Text('Gaya Tata Letak',
+                          style: TextStyle(fontSize: 16)),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Ubah cara barang ditampilkan pada katalog',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      SegmentedButton<String>(
-                        segments: const [
-                          ButtonSegment(
-                            value: 'grid',
-                            icon: Icon(Icons.grid_view),
-                          ),
-                          ButtonSegment(
-                            value: 'list',
-                            icon: Icon(Icons.view_list),
-                          ),
-                        ],
-                        selected: {settings.posLayoutMode},
-                        showSelectedIcon: false,
-                        onSelectionChanged: (Set<String> newSelection) {
-                          notifier.updateSettings(
-                              posLayoutMode: newSelection.first);
-                        },
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<String>(
+                          segments: const [
+                            ButtonSegment(
+                              value: 'grid',
+                              icon: Icon(Icons.grid_view),
+                              label: Text('Grid'),
+                              tooltip: 'Tampilan Grid',
+                            ),
+                            ButtonSegment(
+                              value: 'list',
+                              icon: Icon(Icons.view_list),
+                              label: Text('List'),
+                              tooltip: 'Tampilan Daftar',
+                            ),
+                          ],
+                          selected: {settings.posLayoutMode},
+                          showSelectedIcon: false,
+                          onSelectionChanged: (Set<String> newSelection) {
+                            notifier.updateSettings(
+                                posLayoutMode: newSelection.first);
+                          },
+                        ),
                       ),
                     ],
                   ),

@@ -23,7 +23,7 @@ class GoogleSheetsSyncDialog extends ConsumerStatefulWidget {
           backgroundColor: Colors.transparent,
           insetPadding: const EdgeInsets.all(24),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           clipBehavior: Clip.antiAlias,
           child: ConstrainedBox(
@@ -155,7 +155,7 @@ class _GoogleSheetsSyncDialogState
                   height: 4,
                   decoration: BoxDecoration(
                     color: colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(AppRadius.full),
                   ),
                 ),
               ),
