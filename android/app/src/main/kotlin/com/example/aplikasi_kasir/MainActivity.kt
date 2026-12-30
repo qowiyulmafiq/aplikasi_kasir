@@ -2,6 +2,7 @@ package com.example.aplikasi_kasir
 
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -13,13 +14,16 @@ import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.view.WindowManager
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 class MainActivity : FlutterActivity() {
     private val keepAwakeChannel = "aplikasi_kasir/keep_awake"
     private val usbPrinterChannel = "aplikasi_kasir/usb_printer"
+    private val fileShareChannel = "aplikasi_kasir/file_share"
     private val usbPermissionAction get() = "$packageName.USB_PERMISSION"
 
     private var usbPermissionResult: MethodChannel.Result? = null
@@ -51,6 +55,15 @@ class MainActivity : FlutterActivity() {
                     "listDevices" -> result.success(listUsbDevices())
                     "writeBytes" -> handleWriteUsb(call.arguments, result)
                     else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, fileShareChannel)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "shareFile") {
+                    handleShareFile(call.arguments, result)
+                } else {
+                    result.notImplemented()
                 }
             }
     }
@@ -366,6 +379,54 @@ class MainActivity : FlutterActivity() {
         } else {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+        }
+    }
+
+    // ==========================================
+    // Native File Share (FileProvider + ACTION_SEND)
+    // ==========================================
+
+    private fun handleShareFile(arguments: Any?, result: MethodChannel.Result) {
+        val args = arguments as? Map<*, *>
+        val filePath = args?.get("filePath") as? String
+        val mimeType = (args?.get("mimeType") as? String)?.takeIf { it.isNotBlank() } ?: "*/*"
+        val subject = args?.get("subject") as? String ?: "Laporan Penjualan"
+        val text = args?.get("text") as? String
+
+        if (filePath.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "Path file untuk dibagikan tidak valid.", null)
+            return
+        }
+
+        try {
+            val file = File(filePath).canonicalFile
+            val allowedDir = File(cacheDir, "exports").canonicalFile
+            val allowedPrefix = allowedDir.path + File.separator
+            if (!file.path.startsWith(allowedPrefix) || !file.exists() || !file.isFile) {
+                result.error("FILE_NOT_FOUND", "File ekspor tidak ditemukan.", null)
+                return
+            }
+
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = mimeType
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+                if (!text.isNullOrBlank()) {
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+                clipData = ClipData.newRawUri(file.name, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(sendIntent, "Bagikan Laporan Penjualan")
+            startActivity(chooser)
+            result.success(null)
+        } catch (e: Exception) {
+            result.error(
+                "SHARE_FAILED",
+                e.message ?: "Gagal membuka menu bagikan.",
+                null
+            )
         }
     }
 }

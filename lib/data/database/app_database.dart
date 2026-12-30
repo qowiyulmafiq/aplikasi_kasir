@@ -321,6 +321,39 @@ class AppDatabase extends _$AppDatabase {
     }).toList();
   }
 
+  // Mengambil detail untuk sekumpulan ID transaksi sekaligus (chunked 500 agar aman
+  // dari batas SQLITE_MAX_VARIABLE_NUMBER saat ekspor periode panjang).
+  Future<Map<int, List<DetailTransaksiWithBarang>>>
+      getDetailTransaksiByTransaksiIds(List<int> transaksiIds) async {
+    if (transaksiIds.isEmpty) return {};
+
+    final Map<int, List<DetailTransaksiWithBarang>> grouped = {};
+    const chunkSize = 500;
+    for (var i = 0; i < transaksiIds.length; i += chunkSize) {
+      final chunk = transaksiIds.sublist(
+        i,
+        i + chunkSize > transaksiIds.length ? transaksiIds.length : i + chunkSize,
+      );
+      final query = select(detailTransaksi).join([
+        leftOuterJoin(barang, barang.id.equalsExp(detailTransaksi.idBarang)),
+      ])
+        ..where(detailTransaksi.idTransaksi.isIn(chunk))
+        ..orderBy([OrderingTerm.asc(detailTransaksi.id)]);
+
+      final rows = await query.get();
+      for (final row in rows) {
+        final detail = row.readTable(detailTransaksi);
+        grouped.putIfAbsent(detail.idTransaksi, () => []).add(
+              DetailTransaksiWithBarang(
+                detail,
+                row.readTableOrNull(barang),
+              ),
+            );
+      }
+    }
+    return grouped;
+  }
+
   // Membatalkan transaksi tanpa menghapus riwayat, dengan opsi restock otomatis.
   Future<bool> batalkanTransaksi(int idTransaksi,
       {bool kembalikanStok = true}) async {

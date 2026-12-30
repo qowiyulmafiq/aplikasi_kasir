@@ -9,8 +9,10 @@ import '../../providers/printer_settings_provider.dart';
 import '../../providers/receipt_print_provider.dart';
 import '../../providers/store_settings_provider.dart';
 import '../../services/printer/printer_device.dart';
+import '../../services/sales_export_service.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/date_formatter.dart';
+import 'widgets/sales_export_sheet.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
@@ -55,6 +57,24 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   void _resetSearch() {
     _searchController.clear();
     ref.read(historySearchQueryProvider.notifier).setQuery('');
+  }
+
+  Future<void> _openExportSheet() async {
+    final currentFilter = ref.read(historyDateFilterProvider);
+    final customRange = ref.read(historyCustomDateRangeProvider);
+    final outcome = await SalesExportSheet.show(
+      context,
+      initialFilter: currentFilter,
+      initialCustomRange: customRange,
+    );
+    if (!mounted || outcome == null || outcome.cancelled) return;
+
+    final message = outcome.delivery == SalesExportDelivery.save
+        ? 'Laporan disimpan: ${outcome.fileName}'
+        : 'Laporan siap dibagikan: ${outcome.fileName}';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   String _omzetLabel(DateFilter dateFilter, DateTimeRange? customRange) {
@@ -161,6 +181,25 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       appBar: AppBar(
         title: const Text('Riwayat Transaksi'),
         elevation: 0,
+        actions: [
+          if (isWide)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.md),
+              child: TextButton.icon(
+                key: const ValueKey('historyExportButton'),
+                onPressed: _openExportSheet,
+                icon: const Icon(Icons.file_download_outlined, size: 20),
+                label: const Text('Ekspor'),
+              ),
+            )
+          else
+            IconButton(
+              key: const ValueKey('historyExportButton'),
+              tooltip: 'Ekspor Laporan',
+              onPressed: _openExportSheet,
+              icon: const Icon(Icons.file_download_outlined),
+            ),
+        ],
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1),

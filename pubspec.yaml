@@ -37,6 +37,7 @@ dependencies:
 
   # Thermal Receipt Printer (Bluetooth Classic ESC/POS)
   print_bluetooth_thermal: ^1.2.5
+  pdf: ^3.12.0
 
 dev_dependencies:
   flutter_test:
