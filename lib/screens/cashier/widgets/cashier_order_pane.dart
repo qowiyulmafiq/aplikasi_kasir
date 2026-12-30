@@ -199,14 +199,12 @@ class CashierOrderPane extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
                         ),
-                        child: FittedBox(
+                        child: const FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
                             'Bayar Sekarang',
                             maxLines: 1,
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                            style: TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
                       ),

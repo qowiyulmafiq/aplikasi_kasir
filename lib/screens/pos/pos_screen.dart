@@ -487,11 +487,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         ),
                       ),
                       icon: const Icon(Icons.shopping_bag_outlined),
-                      label: Text(
+                      label: const Text(
                         'Lihat Keranjang',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ],

@@ -419,12 +419,14 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
                     height: 52,
                     child: FilledButton(
                       onPressed: _simpanData,
-                      child: Text(
-                        isEditMode ? 'Perbarui Barang' : 'Simpan Barang',
-                        style: Theme.of(context)
+                      style: FilledButton.styleFrom(
+                        textStyle: Theme.of(context)
                             .textTheme
                             .titleMedium
                             ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      child: Text(
+                        isEditMode ? 'Perbarui Barang' : 'Simpan Barang',
                       ),
                     ),
                   ),

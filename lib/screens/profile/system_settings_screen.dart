@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/layout/cashier_breakpoints.dart';
 import '../../core/theme/app_theme.dart';
+import '../../providers/cart_provider.dart';
+import '../../providers/database_provider.dart';
 import '../../providers/system_settings_provider.dart';
-import '../../widgets/section_header.dart';
-
+import '../../services/database_backup_service.dart';
+import '../../utils/date_formatter.dart';
 import '../../widgets/google_sheets_sync_dialog.dart';
+import '../../widgets/section_header.dart';
 
 class SystemSettingsScreen extends ConsumerWidget {
   const SystemSettingsScreen({super.key});
@@ -197,6 +201,7 @@ class SystemSettingsScreen extends ConsumerWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
+                  key: const ValueKey('systemBackupTile'),
                   leading: CircleAvatar(
                     backgroundColor:
                         Theme.of(context).colorScheme.primaryContainer,
@@ -205,18 +210,18 @@ class SystemSettingsScreen extends ConsumerWidget {
                             Theme.of(context).colorScheme.onPrimaryContainer),
                   ),
                   title: const Text('Backup Database'),
-                  subtitle: const Text('Simpan data transaksi & barang'),
+                  subtitle: Text(
+                    settings.lastBackupAt != null
+                        ? 'Backup terakhir: ${DateFormatter.formatDateTimeId(settings.lastBackupAt!)}'
+                        : 'Simpan salinan data barang & transaksi (.sqlite)',
+                  ),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text('Fitur Backup akan segera hadir!')),
-                    );
-                  },
+                  onTap: () => _openBackupSheet(context, ref),
                 ),
 
                 const Divider(height: 1),
                 ListTile(
+                  key: const ValueKey('systemRestoreTile'),
                   leading: CircleAvatar(
                     backgroundColor:
                         Theme.of(context).colorScheme.secondaryContainer,
@@ -225,14 +230,9 @@ class SystemSettingsScreen extends ConsumerWidget {
                             Theme.of(context).colorScheme.onSecondaryContainer),
                   ),
                   title: const Text('Pulihkan Data (Restore)'),
-                  subtitle: const Text('Kembalikan dari file backup'),
+                  subtitle: const Text('Kembalikan data dari berkas .sqlite'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text('Fitur Restore akan segera hadir!')),
-                    );
-                  },
+                  onTap: () => _handleRestoreFlow(context, ref),
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -272,5 +272,649 @@ class SystemSettingsScreen extends ConsumerWidget {
           ),
         ),
       );
+  }
+
+  Future<void> _openBackupSheet(BuildContext context, WidgetRef ref) async {
+    final outcome = await _BackupDatabaseSheet.show(context);
+    if (!context.mounted || outcome == null || outcome.cancelled) return;
+
+    ref
+        .read(systemSettingsNotifierProvider.notifier)
+        .updateSettings(lastBackupAt: DateTime.now());
+
+    final semantic = AppSemanticColors.of(context);
+    final sizeText = DatabaseBackupService.formatFileSize(outcome.fileSizeBytes);
+    final message = outcome.delivery == BackupDelivery.save
+        ? 'Backup disimpan: ${outcome.fileName} ($sizeText)'
+        : 'Backup siap dibagikan: ${outcome.fileName} ($sizeText)';
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message, style: TextStyle(color: semantic.onSuccess)),
+          backgroundColor: semantic.success,
+        ),
+      );
+  }
+
+  Future<void> _handleRestoreFlow(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final semantic = AppSemanticColors.of(context);
+    final service = ref.read(databaseBackupServiceProvider);
+
+    DatabaseBackupInspection? inspection;
+    try {
+      inspection = await service.pickAndInspectBackup();
+    } on DatabaseBackupException catch (e) {
+      if (!context.mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(e.message, style: TextStyle(color: scheme.onError)),
+            backgroundColor: scheme.error,
+          ),
+        );
+      return;
+    } catch (e) {
+      if (!context.mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Gagal memeriksa file backup: $e',
+              style: TextStyle(color: scheme.onError),
+            ),
+            backgroundColor: scheme.error,
+          ),
+        );
+      return;
+    }
+
+    if (inspection == null || !context.mounted) return;
+
+    final restored = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: true,
+      builder: (_) => _RestoreConfirmDialog(inspection: inspection!),
+    );
+
+    if (restored != true) {
+      await service.discardStagedInspection(inspection);
+      return;
+    }
+
+    if (!context.mounted) return;
+    HapticFeedback.mediumImpact();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Data berhasil dipulihkan (${inspection.barangCount} barang, '
+            '${inspection.transaksiCount} transaksi).',
+            style: TextStyle(color: semantic.onSuccess),
+          ),
+          backgroundColor: semantic.success,
+        ),
+      );
+  }
+}
+
+class _BackupDatabaseSheet extends ConsumerStatefulWidget {
+  const _BackupDatabaseSheet({required this.isDialog});
+
+  final bool isDialog;
+
+  static Future<DatabaseBackupOutcome?> show(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final isDialog = size.width >= kTabletBreakpoint;
+
+    if (isDialog) {
+      return showDialog<DatabaseBackupOutcome>(
+        context: context,
+        useRootNavigator: true,
+        barrierDismissible: true,
+        builder: (dialogCtx) {
+          final scheme = Theme.of(dialogCtx).colorScheme;
+          return Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              side: BorderSide(color: scheme.outlineVariant),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 480,
+                maxHeight: size.height * 0.85,
+              ),
+              child: const _BackupDatabaseSheet(isDialog: true),
+            ),
+          );
+        },
+      );
+    }
+
+    return showModalBottomSheet<DatabaseBackupOutcome>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      builder: (_) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: size.height * 0.85),
+        child: const _BackupDatabaseSheet(isDialog: false),
+      ),
+    );
+  }
+
+  @override
+  ConsumerState<_BackupDatabaseSheet> createState() =>
+      _BackupDatabaseSheetState();
+}
+
+class _BackupDatabaseSheetState extends ConsumerState<_BackupDatabaseSheet> {
+  ({int barangCount, int transaksiCount, int kategoriCount})? _counts;
+  bool _loadingCounts = true;
+  BackupDelivery? _busyDelivery;
+  String? _errorMessage;
+  late final String _previewFileName;
+
+  @override
+  void initState() {
+    super.initState();
+    _previewFileName = DatabaseBackupService.suggestedFileName();
+    _loadCounts();
+  }
+
+  Future<void> _loadCounts() async {
+    try {
+      final db = ref.read(appDatabaseProvider);
+      final counts = await db.getDatabaseCounts();
+      if (!mounted) return;
+      setState(() {
+        _counts = counts;
+        _loadingCounts = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingCounts = false);
+    }
+  }
+
+  Future<void> _runBackup(BackupDelivery delivery) async {
+    if (_busyDelivery != null) return;
+    setState(() {
+      _busyDelivery = delivery;
+      _errorMessage = null;
+    });
+
+    try {
+      final db = ref.read(appDatabaseProvider);
+      final service = ref.read(databaseBackupServiceProvider);
+      final outcome = await service.createAndDeliverBackup(
+        db: db,
+        delivery: delivery,
+      );
+      if (!mounted) return;
+      if (outcome.cancelled) {
+        setState(() => _busyDelivery = null);
+        return;
+      }
+      HapticFeedback.mediumImpact();
+      Navigator.of(context).pop(outcome);
+    } on DatabaseBackupException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busyDelivery = null;
+        _errorMessage = e.message;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busyDelivery = null;
+        _errorMessage = 'Gagal membuat backup: $e';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final isBusy = _busyDelivery != null;
+
+    return PopScope(
+      canPop: !isBusy,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!widget.isDialog)
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(top: AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: scheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(AppRadius.full),
+                ),
+              ),
+            ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              widget.isDialog ? AppSpacing.lg : AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.cloud_upload_outlined, color: scheme.primary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Backup Database',
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, size: 20),
+                  tooltip: 'Tutup',
+                  onPressed: isBusy ? null : () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: scheme.outlineVariant),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Ringkasan Data Saat Ini',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        if (_loadingCounts)
+                          const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        else if (_counts != null)
+                          Text(
+                            '${_counts!.barangCount} barang · '
+                            '${_counts!.transaksiCount} transaksi · '
+                            '${_counts!.kategoriCount} kategori',
+                            style: AppTypography.tabular(
+                              textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.storage_outlined,
+                              size: 14,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: Text(
+                                _previewFileName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.tabular(
+                                  textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    'Berkas backup (.sqlite) menyimpan seluruh data barang, '
+                    'kategori, dan riwayat transaksi secara utuh. Pengaturan '
+                    'tampilan/toko dan foto produk tidak disertakan.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      height: 1.4,
+                    ),
+                  ),
+                  if (_errorMessage != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: scheme.errorContainer,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
+                      child: Text(
+                        _errorMessage!,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('backupSaveButton'),
+                      onPressed: isBusy
+                          ? null
+                          : () => _runBackup(BackupDelivery.save),
+                      icon: _busyDelivery == BackupDelivery.save
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: scheme.primary,
+                              ),
+                            )
+                          : const Icon(Icons.save_alt_outlined, size: 18),
+                      label: Text(
+                        _busyDelivery == BackupDelivery.save
+                            ? 'Menyimpan...'
+                            : 'Simpan',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: const ValueKey('backupShareButton'),
+                      onPressed: isBusy
+                          ? null
+                          : () => _runBackup(BackupDelivery.share),
+                      icon: _busyDelivery == BackupDelivery.share
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            )
+                          : const Icon(Icons.share_outlined, size: 18),
+                      label: Text(
+                        _busyDelivery == BackupDelivery.share
+                            ? 'Menyiapkan...'
+                            : 'Bagikan',
+                      ),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RestoreConfirmDialog extends ConsumerStatefulWidget {
+  const _RestoreConfirmDialog({required this.inspection});
+
+  final DatabaseBackupInspection inspection;
+
+  @override
+  ConsumerState<_RestoreConfirmDialog> createState() =>
+      _RestoreConfirmDialogState();
+}
+
+class _RestoreConfirmDialogState extends ConsumerState<_RestoreConfirmDialog> {
+  bool _restoring = false;
+  String? _errorMessage;
+
+  Future<void> _confirmRestore() async {
+    if (_restoring) return;
+    setState(() {
+      _restoring = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final db = ref.read(appDatabaseProvider);
+      final service = ref.read(databaseBackupServiceProvider);
+      await service.restoreFromInspection(
+        currentDb: db,
+        inspection: widget.inspection,
+      );
+
+      // Kosongkan keranjang agar tidak ada ID barang lama tersisa, lalu muat
+      // ulang AppDatabase & seluruh stream (Inventaris, Kategori, Riwayat).
+      ref.read(cartProvider.notifier).clearCart();
+      ref.invalidate(appDatabaseProvider);
+
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } on DatabaseBackupException catch (e) {
+      if (!mounted) return;
+      ref.invalidate(appDatabaseProvider);
+      setState(() {
+        _restoring = false;
+        _errorMessage = e.message;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ref.invalidate(appDatabaseProvider);
+      setState(() {
+        _restoring = false;
+        _errorMessage = 'Gagal memulihkan data: $e';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final info = widget.inspection;
+
+    return PopScope(
+      canPop: !_restoring,
+      child: Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.restore, color: scheme.primary),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Konfirmasi Pulihkan Data',
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 20),
+                      tooltip: 'Tutup',
+                      onPressed:
+                          _restoring ? null : () => Navigator.of(context).pop(false),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        info.originalFileName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        '${DatabaseBackupService.formatFileSize(info.fileSizeBytes)} · '
+                        'Skema v${info.schemaVersion}',
+                        style: AppTypography.tabular(
+                          textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        '${info.barangCount} barang · '
+                        '${info.transaksiCount} transaksi · '
+                        '${info.kategoriCount} kategori',
+                        style: AppTypography.tabular(
+                          textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: scheme.errorContainer,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 18,
+                        color: scheme.onErrorContainer,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Data barang, kategori, dan riwayat transaksi saat ini '
+                          'akan digantikan sepenuhnya oleh berkas backup ini.',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onErrorContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_errorMessage != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    _errorMessage!,
+                    style: textTheme.bodySmall?.copyWith(color: scheme.error),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: _restoring
+                          ? null
+                          : () => Navigator.of(context).pop(false),
+                      child: const Text('Batal'),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    FilledButton.icon(
+                      key: const ValueKey('confirmRestoreButton'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: scheme.error,
+                        foregroundColor: scheme.onError,
+                      ),
+                      onPressed: _restoring ? null : _confirmRestore,
+                      icon: _restoring
+                          ? SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: scheme.onError,
+                              ),
+                            )
+                          : const Icon(Icons.restore, size: 18),
+                      label: Text(_restoring ? 'Memulihkan...' : 'Pulihkan'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -10,6 +10,7 @@ class SystemSettings {
   final bool showItemImage;
   final bool cashierMode;
   final bool cashierModePromptDismissed;
+  final DateTime? lastBackupAt;
   final bool isLoaded; // not persisted; true once prefs have been read
 
   SystemSettings({
@@ -18,6 +19,7 @@ class SystemSettings {
     this.showItemImage = true,
     this.cashierMode = false,
     this.cashierModePromptDismissed = false,
+    this.lastBackupAt,
     this.isLoaded = false,
   });
 
@@ -39,6 +41,7 @@ class SystemSettings {
     bool? showItemImage,
     bool? cashierMode,
     bool? cashierModePromptDismissed,
+    DateTime? lastBackupAt,
     bool? isLoaded,
   }) {
     return SystemSettings(
@@ -48,6 +51,7 @@ class SystemSettings {
       cashierMode: cashierMode ?? this.cashierMode,
       cashierModePromptDismissed:
           cashierModePromptDismissed ?? this.cashierModePromptDismissed,
+      lastBackupAt: lastBackupAt ?? this.lastBackupAt,
       isLoaded: isLoaded ?? this.isLoaded,
     );
   }
@@ -66,6 +70,7 @@ class SystemSettingsNotifier extends _$SystemSettingsNotifier {
   Future<void> _initPrefs() async {
     _prefs = await SharedPreferences.getInstance();
     if (_prefs != null) {
+      final rawLastBackup = _prefs!.getString('lastBackupAt');
       state = SystemSettings(
         themeMode: _prefs!.getString('themeMode') ?? state.themeMode,
         posLayoutMode: _prefs!.getString('posLayoutMode') ?? state.posLayoutMode,
@@ -73,6 +78,8 @@ class SystemSettingsNotifier extends _$SystemSettingsNotifier {
         cashierMode: _prefs!.getBool('cashierMode') ?? state.cashierMode,
         cashierModePromptDismissed: _prefs!.getBool('cashierModePromptDismissed') ??
             state.cashierModePromptDismissed,
+        lastBackupAt:
+            rawLastBackup != null ? DateTime.tryParse(rawLastBackup) : null,
         isLoaded: true,
       );
     } else {
@@ -86,6 +93,7 @@ class SystemSettingsNotifier extends _$SystemSettingsNotifier {
     bool? showItemImage,
     bool? cashierMode,
     bool? cashierModePromptDismissed,
+    DateTime? lastBackupAt,
   }) {
     state = state.copyWith(
       themeMode: themeMode,
@@ -93,6 +101,7 @@ class SystemSettingsNotifier extends _$SystemSettingsNotifier {
       showItemImage: showItemImage,
       cashierMode: cashierMode,
       cashierModePromptDismissed: cashierModePromptDismissed,
+      lastBackupAt: lastBackupAt,
     );
     _saveToPrefs();
   }
@@ -104,5 +113,8 @@ class SystemSettingsNotifier extends _$SystemSettingsNotifier {
     _prefs!.setBool('showItemImage', state.showItemImage);
     _prefs!.setBool('cashierMode', state.cashierMode);
     _prefs!.setBool('cashierModePromptDismissed', state.cashierModePromptDismissed);
+    if (state.lastBackupAt != null) {
+      _prefs!.setString('lastBackupAt', state.lastBackupAt!.toIso8601String());
+    }
   }
 }

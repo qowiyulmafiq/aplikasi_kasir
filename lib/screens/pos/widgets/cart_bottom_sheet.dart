@@ -555,26 +555,16 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                       TextButton.icon(
                         key: const ValueKey('clearCartAction'),
                         style: TextButton.styleFrom(
+                          foregroundColor: scheme.error,
+                          textStyle: Theme.of(context).textTheme.labelMedium,
                           visualDensity: VisualDensity.compact,
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                         ),
                         onPressed: cart.isEmpty
                             ? null
                             : () => _confirmClearCart(context, cartNotifier),
-                        icon: Icon(
-                          Icons.delete_outline,
-                          size: 18,
-                          color: cart.isEmpty ? null : scheme.error,
-                        ),
-                        label: Text(
-                          'Kosongkan',
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelMedium
-                              ?.copyWith(
-                                color: cart.isEmpty ? null : scheme.error,
-                              ),
-                        ),
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        label: const Text('Kosongkan'),
                       )
                     else
                       IconButton(
@@ -1282,12 +1272,9 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
           ),
         ),
         icon: const Icon(Icons.point_of_sale),
-        label: Text(
+        label: const Text(
           'Selesaikan Transaksi',
-          style: Theme.of(context)
-              .textTheme
-              .labelLarge
-              ?.copyWith(fontWeight: FontWeight.w700),
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
     );

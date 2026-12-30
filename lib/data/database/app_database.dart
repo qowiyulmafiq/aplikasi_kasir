@@ -67,10 +67,18 @@ class DeletedBarang extends Table {
 
 @DriftDatabase(tables: [Barang, Transaksi, DetailTransaksi, Kategori, DeletedBarang])
 class AppDatabase extends _$AppDatabase {
+  static const int currentSchemaVersion = 6;
+  static const String databaseFileName = 'pos_offline.sqlite';
+
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => currentSchemaVersion;
+
+  static Future<File> resolveDatabaseFile({Directory? directory}) async {
+    final dbFolder = directory ?? await getApplicationDocumentsDirectory();
+    return File(p.join(dbFolder.path, databaseFileName));
+  }
 
   @override
   MigrationStrategy get migration {
@@ -408,6 +416,33 @@ class AppDatabase extends _$AppDatabase {
       await (delete(transaksi)..where((t) => t.id.equals(idTransaksi))).go();
     });
   }
+
+  /// Membuat salinan database tunggal yang konsisten & ter-checkpoint melalui
+  /// SQLite `VACUUM INTO` (aman walau WAL sedang aktif).
+  Future<void> exportBackupToFile(String destinationPath) async {
+    final target = File(destinationPath);
+    if (await target.exists()) {
+      await target.delete();
+    }
+    final escaped = destinationPath.replaceAll("'", "''");
+    await customStatement("VACUUM INTO '$escaped'");
+  }
+
+  /// Menghitung ringkasan isi database aktif untuk pratinjau Backup.
+  Future<({int barangCount, int transaksiCount, int kategoriCount})>
+      getDatabaseCounts() async {
+    final barangRow =
+        await customSelect('SELECT COUNT(*) AS c FROM barang').getSingle();
+    final trxRow =
+        await customSelect('SELECT COUNT(*) AS c FROM transaksi').getSingle();
+    final katRow =
+        await customSelect('SELECT COUNT(*) AS c FROM kategori').getSingle();
+    return (
+      barangCount: barangRow.read<int>('c'),
+      transaksiCount: trxRow.read<int>('c'),
+      kategoriCount: katRow.read<int>('c'),
+    );
+  }
 }
 
 class DetailTransaksiWithBarang {
@@ -422,8 +457,7 @@ class DetailTransaksiWithBarang {
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     // Mendapatkan lokasi folder penyimpanan lokal di perangkat
-    final dbFolder = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dbFolder.path, 'pos_offline.sqlite'));
+    final file = await AppDatabase.resolveDatabaseFile();
     return NativeDatabase.createInBackground(file);
   });
 }
