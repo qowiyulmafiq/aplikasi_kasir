@@ -36,9 +36,10 @@ class OperationalSettings {
   }
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 class OperationalSettingsNotifier extends _$OperationalSettingsNotifier {
   SharedPreferences? _prefs;
+  bool _hasLocalMutation = false;
 
   @override
   OperationalSettings build() {
@@ -47,20 +48,19 @@ class OperationalSettingsNotifier extends _$OperationalSettingsNotifier {
   }
 
   Future<void> _initPrefs() async {
-    _prefs = await SharedPreferences.getInstance();
-    if (_prefs != null) {
-      state = OperationalSettings(
-        enableTax: _prefs!.getBool('enableTax') ?? state.enableTax,
-        taxPercentage:
-            _prefs!.getDouble('taxPercentage') ?? state.taxPercentage,
-        enableStockManagement: _prefs!.getBool('enableStockManagement') ??
-            state.enableStockManagement,
-        allowZeroStockSales:
-            _prefs!.getBool('allowZeroStockSales') ?? state.allowZeroStockSales,
-        autoPrintReceipt:
-            _prefs!.getBool('autoPrintReceipt') ?? state.autoPrintReceipt,
-      );
-    }
+    final prefs = await SharedPreferences.getInstance();
+    _prefs = prefs;
+    if (_hasLocalMutation) return;
+    state = OperationalSettings(
+      enableTax: prefs.getBool('enableTax') ?? state.enableTax,
+      taxPercentage: prefs.getDouble('taxPercentage') ?? state.taxPercentage,
+      enableStockManagement:
+          prefs.getBool('enableStockManagement') ?? state.enableStockManagement,
+      allowZeroStockSales:
+          prefs.getBool('allowZeroStockSales') ?? state.allowZeroStockSales,
+      autoPrintReceipt:
+          prefs.getBool('autoPrintReceipt') ?? state.autoPrintReceipt,
+    );
   }
 
   void updateSettings({
@@ -70,6 +70,7 @@ class OperationalSettingsNotifier extends _$OperationalSettingsNotifier {
     bool? allowZeroStockSales,
     bool? autoPrintReceipt,
   }) {
+    _hasLocalMutation = true;
     state = state.copyWith(
       enableTax: enableTax,
       taxPercentage: taxPercentage,
@@ -77,15 +78,16 @@ class OperationalSettingsNotifier extends _$OperationalSettingsNotifier {
       allowZeroStockSales: allowZeroStockSales,
       autoPrintReceipt: autoPrintReceipt,
     );
-    _saveToPrefs();
+    _saveToPrefs(state);
   }
 
-  void _saveToPrefs() {
-    if (_prefs == null) return;
-    _prefs!.setBool('enableTax', state.enableTax);
-    _prefs!.setDouble('taxPercentage', state.taxPercentage);
-    _prefs!.setBool('enableStockManagement', state.enableStockManagement);
-    _prefs!.setBool('allowZeroStockSales', state.allowZeroStockSales);
-    _prefs!.setBool('autoPrintReceipt', state.autoPrintReceipt);
+  Future<void> _saveToPrefs(OperationalSettings snapshot) async {
+    final prefs = _prefs ??= await SharedPreferences.getInstance();
+    await prefs.setBool('enableTax', snapshot.enableTax);
+    await prefs.setDouble('taxPercentage', snapshot.taxPercentage);
+    await prefs.setBool(
+        'enableStockManagement', snapshot.enableStockManagement);
+    await prefs.setBool('allowZeroStockSales', snapshot.allowZeroStockSales);
+    await prefs.setBool('autoPrintReceipt', snapshot.autoPrintReceipt);
   }
 }

@@ -1,7 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../data/database/app_database.dart';
+import 'cart_provider.dart';
 import 'database_provider.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 part 'inventory_provider.g.dart';
 
@@ -10,9 +11,18 @@ class Inventory extends _$Inventory {
   @override
   Stream<List<BarangData>> build() {
     // Membaca stream dari database.
-    // Setiap ada perubahan (tambah/edit/hapus), UI akan otomatis update.
+    // Setiap ada perubahan (tambah/edit/hapus/sync), UI dan keranjang aktif otomatis sinkron.
     final db = ref.watch(appDatabaseProvider);
-    return db.watchAllBarang();
+    return db.watchAllBarang().map((items) {
+      if (ref.exists(cartProvider)) {
+        Future.microtask(() {
+          if (ref.exists(cartProvider)) {
+            ref.read(cartProvider.notifier).syncWithInventory(items);
+          }
+        });
+      }
+      return items;
+    });
   }
 
   // Fungsi untuk menambah barang

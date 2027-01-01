@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/database/app_database.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/inventory_provider.dart';
+import '../../utils/currency_formatter.dart';
 import '../../utils/dialog_helper.dart';
 import '../../utils/image_picker_helper.dart';
 import '../../widgets/category_management_sheet.dart';
@@ -32,15 +33,9 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
   final _stokMinimalController = TextEditingController(text: '5');
 
   String _selectedKategori = 'Umum';
-  final List<String> _kategoriOptions = [
-    'Umum',
-    'Sembako',
-    'Makanan',
-    'Minuman',
-    'Lainnya'
-  ];
-
+  bool _kelolaStok = true;
   String? _gambarPath;
+  bool _isSaving = false;
 
   bool get isEditMode => widget.barangToEdit != null;
 
@@ -49,20 +44,26 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
     super.initState();
     if (isEditMode) {
       _namaController.text = widget.barangToEdit!.nama;
-      _hargaController.text = widget.barangToEdit!.harga.toString();
+      _hargaController.text = CurrencyFormatter.formatRupiah(
+        widget.barangToEdit!.harga,
+        withSymbol: false,
+      );
       _stokController.text = widget.barangToEdit!.stok.toString();
       _stokMinimalController.text = widget.barangToEdit!.stokMinimal.toString();
+      _kelolaStok = widget.barangToEdit!.kelolaStok;
       _gambarPath = widget.barangToEdit!.gambarPath;
 
-      if (_kategoriOptions.contains(widget.barangToEdit!.kategori)) {
-        _selectedKategori = widget.barangToEdit!.kategori;
+      final existingCat = widget.barangToEdit!.kategori.trim();
+      if (existingCat.isNotEmpty) {
+        _selectedKategori = existingCat;
       }
     }
   }
 
   Future<void> _pickImage() async {
-    final newPath = await ImagePickerHelper.pickAndSaveImage();
-    if (newPath != null) {
+    final newPath =
+        await ImagePickerHelper.pickAndSaveImageWithSourcePicker(context);
+    if (newPath != null && mounted) {
       setState(() {
         _gambarPath = newPath;
       });
@@ -78,26 +79,32 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
     super.dispose();
   }
 
-  void _simpanData() {
-    if (_formKey.currentState!.validate()) {
-      final semantic = AppSemanticColors.of(context);
-      final inputHarga =
-          int.parse(_hargaController.text.replaceAll(RegExp(r'[^0-9]'), ''));
-      final inputStok = int.tryParse(_stokController.text) ?? 0;
-      final inputStokMin = int.tryParse(_stokMinimalController.text) ?? 5;
+  Future<void> _simpanData() async {
+    if (_isSaving || !_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
 
+    final semantic = AppSemanticColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final cleanNama = _namaController.text.trim();
+    final inputHarga =
+        int.parse(_hargaController.text.replaceAll(RegExp(r'[^0-9]'), ''));
+    final inputStok = int.tryParse(_stokController.text) ?? 0;
+    final inputStokMin = int.tryParse(_stokMinimalController.text) ?? 5;
+
+    try {
       if (isEditMode) {
-        // Mode Edit
         final barangDiupdate = widget.barangToEdit!.copyWith(
-          nama: _namaController.text,
+          nama: cleanNama,
           harga: inputHarga,
           stok: inputStok,
           stokMinimal: inputStokMin,
+          kelolaStok: _kelolaStok,
           kategori: _selectedKategori,
           gambarPath: Value(_gambarPath),
         );
-        ref.read(inventoryProvider.notifier).updateBarang(barangDiupdate);
+        await ref.read(inventoryProvider.notifier).updateBarang(barangDiupdate);
 
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -108,17 +115,18 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
           ),
         );
       } else {
-        // Mode Tambah
         final barangBaru = BarangCompanion.insert(
-          nama: _namaController.text,
+          nama: cleanNama,
           kategori: _selectedKategori,
           harga: inputHarga,
-          stok: Value(inputStok),
+          stok: Value(_kelolaStok ? inputStok : 0),
           stokMinimal: Value(inputStokMin),
+          kelolaStok: Value(_kelolaStok),
           gambarPath: Value(_gambarPath),
         );
-        ref.read(inventoryProvider.notifier).addBarang(barangBaru);
+        await ref.read(inventoryProvider.notifier).addBarang(barangBaru);
 
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -129,7 +137,19 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
           ),
         );
       }
-      context.pop();
+      if (mounted) context.pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Gagal menyimpan barang: $e',
+            style: TextStyle(color: scheme.onError),
+          ),
+          backgroundColor: scheme.error,
+        ),
+      );
     }
   }
 
@@ -279,28 +299,39 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
                     isRequired: true,
                     controller: _namaController,
                     hintText: 'Masukkan nama produk',
-                    validator: (value) => (value == null || value.trim().isEmpty)
-                        ? 'Nama tidak boleh kosong'
-                        : null,
+                    validator: (value) {
+                      final trimmed = value?.trim() ?? '';
+                      if (trimmed.isEmpty) return 'Nama tidak boleh kosong';
+                      if (trimmed.length > 255) {
+                        return 'Nama maksimal 255 karakter';
+                      }
+                      return null;
+                    },
                     onChanged: (val) {
                       if (_gambarPath == null) setState(() {});
                     },
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   CustomTextField(
+                    key: const ValueKey('inventoryPriceField'),
                     label: 'Harga Barang',
                     isRequired: true,
                     controller: _hargaController,
                     hintText: '0',
                     prefixText: 'Rp ',
                     keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      const ThousandsSeparatorInputFormatter(),
+                    ],
                     validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
+                      final digits =
+                          (value ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+                      if (digits.isEmpty) {
                         return 'Harga tidak boleh kosong';
                       }
-                      if (int.tryParse(value) == null ||
-                          int.parse(value) <= 0) {
+                      final parsed = int.tryParse(digits);
+                      if (parsed == null || parsed <= 0) {
                         return 'Harga tidak valid';
                       }
                       return null;
@@ -314,12 +345,23 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
                           .where((c) => c != 'Semua')
                           .toList();
 
+                      // Pertahankan kategori kustom barang agar tidak pernah
+                      // diam-diam ter-reset ke 'Umum' saat stream kategori
+                      // sedang dimuat atau kategori berasal dari impor.
+                      final options = <String>[
+                        if (_selectedKategori.trim().isNotEmpty &&
+                            !dynamicOptions.contains(_selectedKategori))
+                          _selectedKategori,
+                        ...dynamicOptions,
+                      ];
+                      if (options.isEmpty) {
+                        options.add('Umum');
+                      }
+
                       final String activeValue =
-                          dynamicOptions.contains(_selectedKategori)
+                          options.contains(_selectedKategori)
                               ? _selectedKategori
-                              : (dynamicOptions.isNotEmpty
-                                  ? dynamicOptions.first
-                                  : 'Umum');
+                              : options.first;
 
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -357,7 +399,7 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
                                           BorderSide(color: scheme.outline),
                                     ),
                                   ),
-                                  items: dynamicOptions
+                                  items: options
                                       .map((kategori) => DropdownMenuItem(
                                             value: kategori,
                                             child: Text(kategori),
@@ -386,39 +428,62 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
                     },
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: CustomTextField(
-                          label: 'Stok Saat Ini',
-                          controller: _stokController,
-                          hintText: '0',
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: SwitchListTile.adaptive(
+                      key: const ValueKey('inventoryKelolaStokSwitch'),
+                      title: const Text(
+                        'Kelola Stok Produk Ini',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        'Matikan untuk produk jasa atau racikan tanpa batas stok',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: CustomTextField(
-                          label: 'Stok Minimal Warning',
-                          controller: _stokMinimalController,
-                          hintText: '5',
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                        ),
-                      ),
-                    ],
+                      value: _kelolaStok,
+                      onChanged: (val) => setState(() => _kelolaStok = val),
+                    ),
                   ),
+                  if (_kelolaStok) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: CustomTextField(
+                            key: const ValueKey('inventoryStokField'),
+                            label: 'Stok Saat Ini',
+                            controller: _stokController,
+                            hintText: '0',
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: CustomTextField(
+                            key: const ValueKey('inventoryStokMinField'),
+                            label: 'Stok Minimal Warning',
+                            controller: _stokMinimalController,
+                            hintText: '5',
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.xxl),
                   SizedBox(
                     width: double.infinity,
                     height: 52,
                     child: FilledButton(
-                      onPressed: _simpanData,
+                      onPressed: _isSaving ? null : _simpanData,
                       style: FilledButton.styleFrom(
                         textStyle: Theme.of(context)
                             .textTheme

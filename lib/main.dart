@@ -15,7 +15,12 @@ class PosApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(systemSettingsNotifierProvider);
+    final themePreset = ref.watch(
+      systemSettingsNotifierProvider.select((s) => s.themePreset),
+    );
+    final themeMode = ref.watch(
+      systemSettingsNotifierProvider.select((s) => s.flutterThemeMode),
+    );
 
     return MaterialApp.router(
       title: 'Kasir Kulo',
@@ -28,18 +33,25 @@ class PosApp extends ConsumerWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: AppTheme.buildTheme(
         brightness: Brightness.light,
-        preset: settings.themePreset,
+        preset: themePreset,
       ),
       darkTheme: AppTheme.buildTheme(
         brightness: Brightness.dark,
-        preset: settings.themePreset,
+        preset: themePreset,
       ),
-      themeMode: settings.flutterThemeMode,
+      themeMode: themeMode,
       routerConfig: appRouter,
-      builder: (context, child) => CashierOrientationController(
-        isPhone: MediaQuery.sizeOf(context).shortestSide < 600,
-        cashierMode: settings.cashierMode,
-        child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => Consumer(
+        builder: (context, ref, _) {
+          final cashierMode = ref.watch(
+            systemSettingsNotifierProvider.select((s) => s.cashierMode),
+          );
+          return CashierOrientationController(
+            isPhone: MediaQuery.sizeOf(context).shortestSide < 600,
+            cashierMode: cashierMode,
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
       ),
     );
   }

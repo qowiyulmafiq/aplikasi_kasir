@@ -74,9 +74,52 @@ class DeletedBarang extends Table {
   DateTimeColumn get deletedAt => dateTime().withDefault(currentDateAndTime)();
 }
 
-@DriftDatabase(tables: [Barang, Transaksi, DetailTransaksi, Kategori, DeletedBarang])
+class DeletedKategori extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get kategoriId => integer()();
+  TextColumn get syncId => text().nullable()();
+  DateTimeColumn get deletedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+class PendingStockDeltas extends Table {
+  TextColumn get barangSyncId => text()();
+  IntColumn get delta => integer()();
+  TextColumn get deltaId => text()();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {barangSyncId};
+}
+
+class InsufficientStockException implements Exception {
+  final String namaBarang;
+  final int stokTersedia;
+  final int diminta;
+
+  const InsufficientStockException({
+    required this.namaBarang,
+    required this.stokTersedia,
+    required this.diminta,
+  });
+
+  String get message =>
+      'Stok "$namaBarang" tidak mencukupi (tersisa $stokTersedia, diminta $diminta).';
+
+  @override
+  String toString() => message;
+}
+
+@DriftDatabase(tables: [
+  Barang,
+  Transaksi,
+  DetailTransaksi,
+  Kategori,
+  DeletedBarang,
+  DeletedKategori,
+  PendingStockDeltas,
+])
 class AppDatabase extends _$AppDatabase {
-  static const int currentSchemaVersion = 7;
+  static const int currentSchemaVersion = 8;
   static const String databaseFileName = 'pos_offline.sqlite';
   static final Random _secureRandom = Random.secure();
 
@@ -144,6 +187,10 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(kategori, kategori.syncId);
           await m.addColumn(kategori, kategori.updatedAt);
           await m.addColumn(deletedBarang, deletedBarang.syncId);
+        }
+        if (from < 8) {
+          await m.createTable(deletedKategori);
+          await m.createTable(pendingStockDeltas);
         }
       },
       beforeOpen: (details) async {
@@ -223,6 +270,9 @@ class AppDatabase extends _$AppDatabase {
     await customStatement(
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_transaksi_sync_id ON transaksi (sync_id)',
     );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_transaksi_tanggal ON transaksi (tanggal_transaksi DESC)',
+    );
   }
 
   // Listen Perubahan Kategori
@@ -249,19 +299,42 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<bool> updateKategori(KategoriData data) {
-    final normalized = data.copyWith(
-      syncId: Value(
-        (data.syncId == null || data.syncId!.isEmpty)
-            ? generateSyncId()
-            : data.syncId,
-      ),
-      updatedAt: Value(DateTime.now().toUtc()),
-    );
-    return update(kategori).replace(normalized);
+    return transaction(() async {
+      final now = DateTime.now().toUtc();
+      final existing = await (select(kategori)
+            ..where((k) => k.id.equals(data.id)))
+          .getSingleOrNull();
+      final cleanNama = data.nama.trim();
+
+      if (existing != null && existing.nama != cleanNama && cleanNama.isNotEmpty) {
+        await (update(barang)..where((b) => b.kategori.equals(existing.nama)))
+            .write(
+          BarangCompanion(
+            kategori: Value(cleanNama),
+            isSynced: const Value(false),
+            updatedAt: Value(now),
+          ),
+        );
+      }
+
+      final normalized = data.copyWith(
+        nama: cleanNama.isEmpty ? data.nama : cleanNama,
+        syncId: Value(
+          (data.syncId == null || data.syncId!.isEmpty)
+              ? generateSyncId()
+              : data.syncId,
+        ),
+        updatedAt: Value(now),
+      );
+      return update(kategori).replace(normalized);
+    });
   }
 
   Future<void> deleteKategori(int idKategori, String namaKategori) async {
     await transaction(() async {
+      final existing = await (select(kategori)
+            ..where((k) => k.id.equals(idKategori)))
+          .getSingleOrNull();
       await (update(barang)..where((b) => b.kategori.equals(namaKategori)))
           .write(
         BarangCompanion(
@@ -271,6 +344,14 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
       await (delete(kategori)..where((k) => k.id.equals(idKategori))).go();
+      if (existing != null) {
+        await into(deletedKategori).insert(
+          DeletedKategoriCompanion.insert(
+            kategoriId: idKategori,
+            syncId: Value(existing.syncId),
+          ),
+        );
+      }
     });
   }
 
@@ -298,43 +379,118 @@ class AppDatabase extends _$AppDatabase {
     return into(barang).insert(withMeta);
   }
 
-  // Menambah banyak barang sekaligus (Batch Insert secara atomis)
+  // Menambah banyak barang sekaligus (Batch Insert secara atomis) sekaligus
+  // mendaftarkan kategori baru yang belum ada di tabel kategori.
   Future<void> batchInsertBarang(List<BarangCompanion> items) async {
-    final now = DateTime.now().toUtc();
-    final normalized = items
-        .map(
-          (item) => item.copyWith(
-            syncId: (!item.syncId.present || (item.syncId.value ?? '').isEmpty)
-                ? Value(generateSyncId())
-                : item.syncId,
-            updatedAt:
-                !item.updatedAt.present ? Value(now) : item.updatedAt,
-          ),
-        )
-        .toList();
-    await batch((b) {
-      b.insertAll(barang, normalized);
+    if (items.isEmpty) return;
+    await transaction(() async {
+      final now = DateTime.now().toUtc();
+      final existingKat = await select(kategori).get();
+      final knownKat = <String>{
+        for (final k in existingKat) k.nama.toLowerCase().trim(),
+      };
+
+      for (final item in items) {
+        if (!item.kategori.present) continue;
+        final catName = item.kategori.value.trim();
+        if (catName.isEmpty) continue;
+        final key = catName.toLowerCase();
+        if (!knownKat.contains(key)) {
+          await into(kategori).insert(
+            KategoriCompanion.insert(
+              nama: catName.length > 100 ? catName.substring(0, 100) : catName,
+              syncId: Value(generateSyncId()),
+              updatedAt: Value(now),
+            ),
+          );
+          knownKat.add(key);
+        }
+      }
+
+      final normalized = items
+          .map(
+            (item) => item.copyWith(
+              syncId: (!item.syncId.present || (item.syncId.value ?? '').isEmpty)
+                  ? Value(generateSyncId())
+                  : item.syncId,
+              updatedAt:
+                  !item.updatedAt.present ? Value(now) : item.updatedAt,
+            ),
+          )
+          .toList();
+      await batch((b) {
+        b.insertAll(barang, normalized);
+      });
     });
   }
 
-  // Mengubah data barang (otomatis tandai isSynced=false & perbarui updatedAt).
-  Future<bool> updateBarang(BarangData barangData) {
-    final normalized = barangData.copyWith(
-      syncId: Value(
-        (barangData.syncId == null || barangData.syncId!.isEmpty)
-            ? generateSyncId()
-            : barangData.syncId,
+  /// Mencatat perubahan stok bersih (delta) untuk sinkronisasi multi-perangkat
+  /// agar penyesuaian stok tidak saling menimpa (LWW) saat offline bersamaan.
+  Future<void> _recordStockDelta(
+    String? barangSyncId,
+    int deltaChange,
+    DateTime now,
+  ) async {
+    final cleanSyncId = barangSyncId?.trim() ?? '';
+    if (cleanSyncId.isEmpty || deltaChange == 0) return;
+
+    final existing = await (select(pendingStockDeltas)
+          ..where((d) => d.barangSyncId.equals(cleanSyncId)))
+        .getSingleOrNull();
+    final nextDelta = (existing?.delta ?? 0) + deltaChange;
+    if (nextDelta == 0) {
+      await (delete(pendingStockDeltas)
+            ..where((d) => d.barangSyncId.equals(cleanSyncId)))
+          .go();
+      return;
+    }
+
+    await into(pendingStockDeltas).insertOnConflictUpdate(
+      PendingStockDeltasCompanion.insert(
+        barangSyncId: cleanSyncId,
+        delta: nextDelta,
+        deltaId: generateSyncId(),
+        updatedAt: Value(now),
       ),
-      isSynced: false,
-      updatedAt: DateTime.now().toUtc(),
     );
-    return update(barang).replace(normalized);
+  }
+
+  // Mengubah data barang (otomatis tandai isSynced=false, catat delta stok, & perbarui updatedAt).
+  Future<bool> updateBarang(BarangData barangData) {
+    return transaction(() async {
+      final now = DateTime.now().toUtc();
+      final existing = await (select(barang)
+            ..where((b) => b.id.equals(barangData.id)))
+          .getSingleOrNull();
+      final syncId = (barangData.syncId == null || barangData.syncId!.isEmpty)
+          ? (existing?.syncId ?? generateSyncId())
+          : barangData.syncId!;
+
+      if (existing != null && barangData.kelolaStok) {
+        final stockDiff = barangData.stok - existing.stok;
+        if (stockDiff != 0) {
+          await _recordStockDelta(syncId, stockDiff, now);
+        }
+      }
+
+      final normalized = barangData.copyWith(
+        syncId: Value(syncId),
+        isSynced: false,
+        updatedAt: now,
+      );
+      return update(barang).replace(normalized);
+    });
   }
 
   // Menghapus barang. Detail transaksi lama tidak ikut dihapus agar riwayat/struk tetap utuh.
   Future<void> deleteBarang(BarangData barangData) async {
     await transaction(() async {
       await (delete(barang)..where((b) => b.id.equals(barangData.id))).go();
+      if (barangData.syncId != null && barangData.syncId!.isNotEmpty) {
+        await (delete(pendingStockDeltas)
+              ..where((d) => d.barangSyncId.equals(barangData.syncId!)))
+            .go();
+      }
       await into(deletedBarang).insert(
         DeletedBarangCompanion.insert(
           barangId: barangData.id,
@@ -358,6 +514,32 @@ class AppDatabase extends _$AppDatabase {
     return select(deletedBarang).get();
   }
 
+  Future<List<DeletedKategoriData>> getDeletedKategoriEntries() {
+    return select(deletedKategori).get();
+  }
+
+  Future<Map<String, PendingStockDelta>> getPendingStockDeltas() async {
+    final rows = await select(pendingStockDeltas).get();
+    return {for (final r in rows) r.barangSyncId: r};
+  }
+
+  /// Menghapus outbox delta stok hanya jika `deltaId` cocok dengan ACK server,
+  /// sehingga transaksi baru yang terjadi saat HTTP push berjalan tidak hilang.
+  Future<void> clearPendingStockDeltas(
+    Map<String, String> ackedDeltaIdsByBarangSyncId,
+  ) async {
+    if (ackedDeltaIdsByBarangSyncId.isEmpty) return;
+    await transaction(() async {
+      for (final entry in ackedDeltaIdsByBarangSyncId.entries) {
+        await (delete(pendingStockDeltas)
+              ..where((d) =>
+                  d.barangSyncId.equals(entry.key) &
+                  d.deltaId.equals(entry.value)))
+            .go();
+      }
+    });
+  }
+
   Future<void> markBarangAsSyncedBySyncIds(List<String> syncIds) async {
     if (syncIds.isEmpty) return;
     await (update(barang)..where((b) => b.syncId.isIn(syncIds)))
@@ -375,6 +557,11 @@ class AppDatabase extends _$AppDatabase {
     await (delete(deletedBarang)..where((d) => d.syncId.isIn(syncIds))).go();
   }
 
+  Future<void> clearDeletedKategoriBySyncIds(List<String> syncIds) async {
+    if (syncIds.isEmpty) return;
+    await (delete(deletedKategori)..where((d) => d.syncId.isIn(syncIds))).go();
+  }
+
   /// Mengatur ulang status `isSynced = false` pada semua data lokal
   /// (dipakai saat pengguna berpindah ke Worker URL atau Store ID baru).
   Future<void> resetAllSyncFlags() async {
@@ -382,6 +569,7 @@ class AppDatabase extends _$AppDatabase {
       await update(barang).write(const BarangCompanion(isSynced: Value(false)));
       await update(transaksi)
           .write(const TransaksiCompanion(isSynced: Value(false)));
+      await delete(pendingStockDeltas).go();
     });
   }
 
@@ -417,7 +605,23 @@ class AppDatabase extends _$AppDatabase {
       };
 
       for (final remote in pulledKategori) {
-        if (remote.deletedAt != null) continue;
+        if (remote.deletedAt != null) {
+          final target = katBySyncId[remote.syncId];
+          if (target != null && target.nama.toLowerCase().trim() != 'umum') {
+            await (update(barang)..where((b) => b.kategori.equals(target.nama)))
+                .write(
+              BarangCompanion(
+                kategori: const Value('Umum'),
+                updatedAt: Value(remote.updatedAt.toUtc()),
+              ),
+            );
+            await (delete(kategori)..where((k) => k.id.equals(target.id))).go();
+            katBySyncId.remove(remote.syncId);
+            katByName.remove(target.nama.toLowerCase().trim());
+            kategoriApplied++;
+          }
+          continue;
+        }
         final cleanName = remote.nama.trim();
         if (cleanName.isEmpty) continue;
 
@@ -475,12 +679,13 @@ class AppDatabase extends _$AppDatabase {
         }
       }
 
-      // 2. Terapkan Barang
+      // 2. Terapkan Barang (pertahankan pending stock delta lokal bila ada)
       final existingBarang = await select(barang).get();
       final barangBySyncId = <String, BarangData>{
         for (final b in existingBarang)
           if (b.syncId != null && b.syncId!.isNotEmpty) b.syncId!: b,
       };
+      final pendingDeltas = await getPendingStockDeltas();
 
       for (final remote in pulledBarang) {
         final existing = barangBySyncId[remote.syncId];
@@ -490,6 +695,9 @@ class AppDatabase extends _$AppDatabase {
               (existing.isSynced ||
                   !remote.updatedAt.isBefore(existing.updatedAt.toUtc()))) {
             await (delete(barang)..where((b) => b.id.equals(existing.id))).go();
+            await (delete(pendingStockDeltas)
+                  ..where((d) => d.barangSyncId.equals(remote.syncId)))
+                .go();
             barangBySyncId.remove(remote.syncId);
             barangDeleted++;
           }
@@ -515,8 +723,15 @@ class AppDatabase extends _$AppDatabase {
         }
 
         if (existing != null) {
+          final pendingDelta = pendingDeltas[remote.syncId]?.delta ?? 0;
+          final mergedStock = remote.stok + pendingDelta;
           if (!existing.isSynced &&
               existing.updatedAt.toUtc().isAfter(remote.updatedAt.toUtc())) {
+            // Metadata lokal lebih baru, namun tetap sejajarkan stok bila ada delta tertunda.
+            if (pendingDelta != 0 && existing.stok != mergedStock) {
+              await (update(barang)..where((b) => b.id.equals(existing.id)))
+                  .write(BarangCompanion(stok: Value(mergedStock)));
+            }
             continue;
           }
           await (update(barang)..where((b) => b.id.equals(existing.id))).write(
@@ -524,22 +739,22 @@ class AppDatabase extends _$AppDatabase {
               nama: Value(remote.nama),
               kategori: Value(remote.kategori),
               harga: Value(remote.harga),
-              stok: Value(remote.stok),
+              stok: Value(mergedStock),
               stokMinimal: Value(remote.stokMinimal),
               kelolaStok: Value(remote.kelolaStok),
               updatedAt: Value(remote.updatedAt.toUtc()),
-              isSynced: const Value(true),
+              isSynced: Value(pendingDelta == 0),
             ),
           );
           barangBySyncId[remote.syncId] = existing.copyWith(
             nama: remote.nama,
             kategori: remote.kategori,
             harga: remote.harga,
-            stok: remote.stok,
+            stok: mergedStock,
             stokMinimal: remote.stokMinimal,
             kelolaStok: remote.kelolaStok,
             updatedAt: remote.updatedAt.toUtc(),
-            isSynced: true,
+            isSynced: pendingDelta == 0,
           );
           barangApplied++;
         } else {
@@ -646,13 +861,19 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  // Mendengarkan riwayat transaksi
+  // Mendengarkan riwayat transaksi secara kronologis terbaru (bukan urutan ID lokal).
   Stream<List<TransaksiData>> watchAllTransaksi() {
-    return select(transaksi).watch();
+    return (select(transaksi)
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.tanggalTransaksi),
+            (t) => OrderingTerm.desc(t.id),
+          ]))
+        .watch();
   }
 
   // Menyimpan struk transaksi lengkap (Header + Detail + snapshot pembayaran)
-  // dan kurangi stok otomatis. Mengembalikan ID transaksi yang baru dibuat.
+  // dan kurangi stok otomatis untuk produk dengan `kelolaStok == true`.
+  // Mengembalikan ID transaksi yang baru dibuat.
   Future<int> simpanTransaksi({
     required int totalHarga,
     required List<DetailTransaksiCompanion> rincianKeranjang,
@@ -663,9 +884,36 @@ class AppDatabase extends _$AppDatabase {
     int? nominalBayar,
     int? kembalian,
     String? namaKasir,
+    bool kurangiStok = true,
+    bool cekStokTersedia = false,
   }) async {
     return transaction(() async {
       final now = DateTime.now().toUtc();
+
+      // Validasi stok atomis sebelum menulis transaksi jika aturan stok ketat aktif.
+      if (cekStokTersedia && kurangiStok) {
+        final dimintaPerBarang = <int, int>{};
+        for (final item in rincianKeranjang) {
+          final idBarangTarget = item.idBarang.value;
+          dimintaPerBarang[idBarangTarget] =
+              (dimintaPerBarang[idBarangTarget] ?? 0) + item.kuantitas.value;
+        }
+        for (final entry in dimintaPerBarang.entries) {
+          final targetBarang = await (select(barang)
+                ..where((b) => b.id.equals(entry.key)))
+              .getSingleOrNull();
+          if (targetBarang != null &&
+              targetBarang.kelolaStok &&
+              targetBarang.stok < entry.value) {
+            throw InsufficientStockException(
+              namaBarang: targetBarang.nama,
+              stokTersedia: targetBarang.stok,
+              diminta: entry.value,
+            );
+          }
+        }
+      }
+
       // 1. Simpan header ke tabel Transaksi dan ambil ID barunya
       final idTransaksiBaru = await into(transaksi).insert(
         TransaksiCompanion.insert(
@@ -688,12 +936,14 @@ class AppDatabase extends _$AppDatabase {
           item.copyWith(idTransaksi: Value(idTransaksiBaru)),
         );
 
-        // 3. Potong stok barang secara otomatis & tandai belum tersinkronisasi
+        if (!kurangiStok) continue;
+
+        // 3. Potong stok barang secara otomatis (hanya bila kelolaStok aktif)
         final idBarangTarget = item.idBarang.value;
         final kuantitasBeli = item.kuantitas.value;
 
         final targetBarang = await (select(barang)..where((b) => b.id.equals(idBarangTarget))).getSingleOrNull();
-        if (targetBarang != null) {
+        if (targetBarang != null && targetBarang.kelolaStok) {
           final sisaStokBaru = targetBarang.stok - kuantitasBeli;
           await (update(barang)..where((b) => b.id.equals(idBarangTarget)))
               .write(
@@ -703,6 +953,7 @@ class AppDatabase extends _$AppDatabase {
               updatedAt: Value(now),
             ),
           );
+          await _recordStockDelta(targetBarang.syncId, -kuantitasBeli, now);
         }
       }
       return idTransaksiBaru;
@@ -784,7 +1035,7 @@ class AppDatabase extends _$AppDatabase {
           final targetBarang = await (select(barang)
                 ..where((b) => b.id.equals(item.idBarang)))
               .getSingleOrNull();
-          if (targetBarang != null) {
+          if (targetBarang != null && targetBarang.kelolaStok) {
             await (update(barang)..where((b) => b.id.equals(item.idBarang)))
                 .write(
               BarangCompanion(
@@ -793,6 +1044,7 @@ class AppDatabase extends _$AppDatabase {
                 updatedAt: Value(now),
               ),
             );
+            await _recordStockDelta(targetBarang.syncId, item.kuantitas, now);
           }
         }
       }
@@ -817,7 +1069,7 @@ class AppDatabase extends _$AppDatabase {
         final rincian = await (select(detailTransaksi)..where((t) => t.idTransaksi.equals(idTransaksi))).get();
         for (var item in rincian) {
           final targetBarang = await (select(barang)..where((b) => b.id.equals(item.idBarang))).getSingleOrNull();
-          if (targetBarang != null) {
+          if (targetBarang != null && targetBarang.kelolaStok) {
             await (update(barang)..where((b) => b.id.equals(item.idBarang)))
                 .write(
               BarangCompanion(
@@ -826,6 +1078,7 @@ class AppDatabase extends _$AppDatabase {
                 updatedAt: Value(now),
               ),
             );
+            await _recordStockDelta(targetBarang.syncId, item.kuantitas, now);
           }
         }
       }

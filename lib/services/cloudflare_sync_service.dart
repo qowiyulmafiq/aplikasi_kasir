@@ -36,6 +36,8 @@ class CloudflareSyncService {
   static const Duration _requestTimeout = Duration(seconds: 25);
   static const int _masterChunkSize = 100;
   static const int _transaksiChunkSize = 40;
+  static const int _pullPageLimit = 200;
+  static const int _maxPullPages = 100;
   static final RegExp _storeIdPattern = RegExp(r'^[a-zA-Z0-9_-]{1,64}$');
 
   final http.Client? _client;
@@ -207,8 +209,15 @@ class CloudflareSyncService {
       final unsyncedBarang = allBarang
           .where((b) => !b.isSynced && (b.syncId ?? '').isNotEmpty)
           .toList();
+      final pendingDeltas = await db.getPendingStockDeltas();
       final deletedEntries = await db.getDeletedBarangEntries();
       final deletedSyncIds = deletedEntries
+          .map((d) => d.syncId?.trim() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+      final deletedKatEntries = await db.getDeletedKategoriEntries();
+      final deletedKatSyncIds = deletedKatEntries
           .map((d) => d.syncId?.trim() ?? '')
           .where((id) => id.isNotEmpty)
           .toSet()
@@ -228,21 +237,35 @@ class CloudflareSyncService {
           )
           .toList();
 
-      final barangPayload = unsyncedBarang
-          .map(
-            (b) => <String, dynamic>{
-              'syncId': b.syncId!,
-              'nama': b.nama,
-              'kategori': b.kategori,
-              'harga': b.harga,
-              'stok': b.stok,
-              'stokMinimal': b.stokMinimal,
-              'kelolaStok': b.kelolaStok,
-              'createdAt': formatSyncTimestamp(b.createdAt),
-              'updatedAt': formatSyncTimestamp(b.updatedAt),
-            },
-          )
-          .toList();
+      // Barang yang punya pendingStockDelta juga ikut dikirim walau isSynced sempat true.
+      final barangToPushBySyncId = <String, BarangData>{
+        for (final b in unsyncedBarang) b.syncId!: b,
+      };
+      for (final b in allBarang) {
+        final sid = b.syncId;
+        if (sid != null && sid.isNotEmpty && pendingDeltas.containsKey(sid)) {
+          barangToPushBySyncId[sid] = b;
+        }
+      }
+
+      final barangPayload = barangToPushBySyncId.values.map((b) {
+        final deltaEntry = pendingDeltas[b.syncId!];
+        return <String, dynamic>{
+          'syncId': b.syncId!,
+          'nama': b.nama,
+          'kategori': b.kategori,
+          'harga': b.harga,
+          'stok': b.stok,
+          'stokMinimal': b.stokMinimal,
+          'kelolaStok': b.kelolaStok,
+          'createdAt': formatSyncTimestamp(b.createdAt),
+          'updatedAt': formatSyncTimestamp(b.updatedAt),
+          if (deltaEntry != null && deltaEntry.delta != 0) ...{
+            'stockDelta': deltaEntry.delta,
+            'stockDeltaId': deltaEntry.deltaId,
+          },
+        };
+      }).toList();
 
       // Push kategori per batch
       for (final chunk in _chunkList(kategoriPayload, _masterChunkSize)) {
@@ -252,6 +275,18 @@ class CloudflareSyncService {
           token: token,
           db: db,
           body: {'storeId': cleanStoreId, 'kategori': chunk},
+        );
+        if (err != null) return err;
+      }
+
+      // Push soft-delete kategori per batch + bersihkan outbox setelah ACK
+      for (final chunk in _chunkList(deletedKatSyncIds, _masterChunkSize)) {
+        final err = await _pushChunk(
+          client: client,
+          baseUrl: baseUrl,
+          token: token,
+          db: db,
+          body: {'storeId': cleanStoreId, 'deletedKategoriSyncIds': chunk},
         );
         if (err != null) return err;
       }
@@ -342,55 +377,83 @@ class CloudflareSyncService {
         }
       }
 
-      // 2. DELTA PULL dari Cloudflare D1
-      final pullParams = <String, String>{'storeId': cleanStoreId};
-      final cursor = lastSyncCursor?.trim();
-      if (cursor != null && cursor.isNotEmpty) {
-        pullParams['since'] = cursor;
-      }
-      final pullUri = Uri.parse('$baseUrl/sync/pull')
-          .replace(queryParameters: pullParams);
+      // 2. DELTA PULL bertahap (paginasi cursor) dari Cloudflare D1
+      final sinceCursor = lastSyncCursor?.trim();
+      String? pageCursor;
+      String? firstPageServerTime;
+      var totalPulledKategori = 0;
+      var totalPulledBarang = 0;
+      var totalPulledBarangDeleted = 0;
+      var totalPulledTransaksi = 0;
 
-      final pullResp = await client
-          .get(pullUri, headers: _headers(token))
-          .timeout(_requestTimeout);
-      final pullJson = _decodeJsonMap(pullResp.body);
+      for (var page = 0; page < _maxPullPages; page++) {
+        final pullParams = <String, String>{
+          'storeId': cleanStoreId,
+          'limit': '$_pullPageLimit',
+        };
+        if (sinceCursor != null && sinceCursor.isNotEmpty) {
+          pullParams['since'] = sinceCursor;
+        }
+        if (pageCursor != null && pageCursor.isNotEmpty) {
+          pullParams['cursor'] = pageCursor;
+        }
+        final pullUri = Uri.parse('$baseUrl/sync/pull')
+            .replace(queryParameters: pullParams);
 
-      if (pullResp.statusCode != 200 || pullJson?['ok'] != true) {
-        return CloudflareSyncResult(
-          success: false,
-          message: _errorMessageFromResponse(pullResp, pullJson),
-          pushedBarang: pushedBarang,
-          pushedTransaksi: pushedTransaksi,
-          pushedDeleted: pushedDeleted,
+        final pullResp = await client
+            .get(pullUri, headers: _headers(token))
+            .timeout(_requestTimeout);
+        final pullJson = _decodeJsonMap(pullResp.body);
+
+        if (pullResp.statusCode != 200 || pullJson?['ok'] != true) {
+          return CloudflareSyncResult(
+            success: false,
+            message: _errorMessageFromResponse(pullResp, pullJson),
+            pushedBarang: pushedBarang,
+            pushedTransaksi: pushedTransaksi,
+            pushedDeleted: pushedDeleted,
+          );
+        }
+
+        firstPageServerTime ??= pullJson?['serverTime']?.toString();
+
+        final pulledKategori = _parsePulledKategori(pullJson?['kategori']);
+        final pulledBarang = _parsePulledBarang(pullJson?['barang']);
+        final pulledTransaksi = _parsePulledTransaksi(pullJson?['transaksi']);
+
+        final applied = await db.applyCloudflarePull(
+          pulledKategori: pulledKategori,
+          pulledBarang: pulledBarang,
+          pulledTransaksi: pulledTransaksi,
         );
+        totalPulledKategori += applied.kategoriApplied;
+        totalPulledBarang += applied.barangApplied;
+        totalPulledBarangDeleted += applied.barangDeleted;
+        totalPulledTransaksi += applied.transaksiApplied;
+
+        final hasMore = pullJson?['hasMore'] == true;
+        final nextCursor = pullJson?['nextCursor']?.toString().trim();
+        if (!hasMore || nextCursor == null || nextCursor.isEmpty || nextCursor == pageCursor) {
+          break;
+        }
+        pageCursor = nextCursor;
       }
 
-      final pulledKategori = _parsePulledKategori(pullJson?['kategori']);
-      final pulledBarang = _parsePulledBarang(pullJson?['barang']);
-      final pulledTransaksi = _parsePulledTransaksi(pullJson?['transaksi']);
-
-      final applied = await db.applyCloudflarePull(
-        pulledKategori: pulledKategori,
-        pulledBarang: pulledBarang,
-        pulledTransaksi: pulledTransaksi,
-      );
-
-      final serverTime = pullJson?['serverTime']?.toString() ??
-          formatSyncTimestamp(DateTime.now());
+      final serverTime =
+          firstPageServerTime ?? formatSyncTimestamp(DateTime.now());
 
       final parts = <String>[];
       if (pushedBarang > 0) parts.add('$pushedBarang barang dikirim');
       if (pushedDeleted > 0) parts.add('$pushedDeleted hapus dikirim');
       if (pushedTransaksi > 0) parts.add('$pushedTransaksi transaksi dikirim');
-      if (applied.barangApplied > 0) {
-        parts.add('${applied.barangApplied} barang diperbarui');
+      if (totalPulledBarang > 0) {
+        parts.add('$totalPulledBarang barang diperbarui');
       }
-      if (applied.barangDeleted > 0) {
-        parts.add('${applied.barangDeleted} barang dihapus');
+      if (totalPulledBarangDeleted > 0) {
+        parts.add('$totalPulledBarangDeleted barang dihapus');
       }
-      if (applied.transaksiApplied > 0) {
-        parts.add('${applied.transaksiApplied} transaksi ditarik');
+      if (totalPulledTransaksi > 0) {
+        parts.add('$totalPulledTransaksi transaksi ditarik');
       }
 
       final summary = parts.isEmpty
@@ -404,10 +467,10 @@ class CloudflareSyncService {
         pushedBarang: pushedBarang,
         pushedTransaksi: pushedTransaksi,
         pushedDeleted: pushedDeleted,
-        pulledKategori: applied.kategoriApplied,
-        pulledBarang: applied.barangApplied,
-        pulledBarangDeleted: applied.barangDeleted,
-        pulledTransaksi: applied.transaksiApplied,
+        pulledKategori: totalPulledKategori,
+        pulledBarang: totalPulledBarang,
+        pulledBarangDeleted: totalPulledBarangDeleted,
+        pulledTransaksi: totalPulledTransaksi,
       );
     } on TimeoutException {
       return CloudflareSyncResult(
@@ -476,10 +539,39 @@ class CloudflareSyncService {
       final ackBarang = _asStringList(ack['barangSyncIds']);
       final ackTrx = _asStringList(ack['transaksiSyncIds']);
       final ackDel = _asStringList(ack['deletedBarangSyncIds']);
+      final ackDelKat = _asStringList(ack['deletedKategoriSyncIds']);
+      final rawAppliedDeltas = ack['appliedStockDeltas'];
+      final ackedDeltas = <String, String>{};
+      if (rawAppliedDeltas is Map) {
+        for (final entry in rawAppliedDeltas.entries) {
+          final k = entry.key?.toString().trim() ?? '';
+          final v = entry.value?.toString().trim() ?? '';
+          if (k.isNotEmpty && v.isNotEmpty) {
+            ackedDeltas[k] = v;
+          }
+        }
+      } else {
+        // Fallback kompatibel dengan Worker lama yang belum mengembalikan appliedStockDeltas.
+        final pushedBarangList = body['barang'];
+        if (pushedBarangList is List) {
+          final ackSet = ackBarang.toSet();
+          for (final item in pushedBarangList) {
+            if (item is Map) {
+              final sid = item['syncId']?.toString().trim() ?? '';
+              final did = item['stockDeltaId']?.toString().trim() ?? '';
+              if (sid.isNotEmpty && did.isNotEmpty && ackSet.contains(sid)) {
+                ackedDeltas[sid] = did;
+              }
+            }
+          }
+        }
+      }
 
       await db.markBarangAsSyncedBySyncIds(ackBarang);
       await db.markTransaksiAsSyncedBySyncIds(ackTrx);
       await db.clearDeletedBarangBySyncIds(ackDel);
+      await db.clearDeletedKategoriBySyncIds(ackDelKat);
+      await db.clearPendingStockDeltas(ackedDeltas);
 
       onAck?.call((
         barangCount: ackBarang.length,

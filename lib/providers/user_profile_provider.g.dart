@@ -7,7 +7,7 @@ part of 'user_profile_provider.dart';
 // **************************************************************************
 
 String _$userProfileNotifierHash() =>
-    r'7834078659418811e6e7cba5b24000c5565b6215';
+    r'fd147e4052ad8a1bce963108baec2388b0062849';
 
 /// See also [UserProfileNotifier].
 @ProviderFor(UserProfileNotifier)

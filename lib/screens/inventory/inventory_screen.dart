@@ -16,11 +16,35 @@ import '../../widgets/category_quick_picker_sheet.dart';
 import '../../widgets/inventory_item_card.dart';
 import '../../widgets/product_grid_card.dart';
 
-class InventoryScreen extends ConsumerWidget {
+class InventoryScreen extends ConsumerStatefulWidget {
   const InventoryScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<InventoryScreen> createState() => _InventoryScreenState();
+}
+
+class _InventoryScreenState extends ConsumerState<InventoryScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.text = ref.read(inventorySearchQueryProvider);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    ref.read(inventorySearchQueryProvider.notifier).state = '';
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final semantic = AppSemanticColors.of(context);
@@ -32,6 +56,12 @@ class InventoryScreen extends ConsumerWidget {
 
     // Membaca status pencarian, kategori, dan urutan saat ini khusus Inventaris
     final searchQuery = ref.watch(inventorySearchQueryProvider);
+    if (_searchController.text != searchQuery) {
+      _searchController.value = TextEditingValue(
+        text: searchQuery,
+        selection: TextSelection.collapsed(offset: searchQuery.length),
+      );
+    }
     final selectedCategory = ref.watch(inventorySelectedCategoryProvider);
     final selectedSort = ref.watch(inventorySortOptionProvider);
     final systemSettings = ref.watch(systemSettingsNotifierProvider);
@@ -112,8 +142,19 @@ class InventoryScreen extends ConsumerWidget {
               children: [
                 Expanded(
                   child: SearchBar(
+                    controller: _searchController,
                     hintText: 'Cari nama barang...',
                     leading: Icon(Icons.search, color: scheme.onSurfaceVariant),
+                    trailing: searchQuery.isNotEmpty
+                        ? [
+                            IconButton(
+                              key: const ValueKey('inventorySearchClearButton'),
+                              icon: const Icon(Icons.close, size: 18),
+                              tooltip: 'Hapus Pencarian',
+                              onPressed: _clearSearch,
+                            ),
+                          ]
+                        : null,
                     elevation: const WidgetStatePropertyAll(0),
                     backgroundColor: WidgetStatePropertyAll(cardSurface),
                     side: WidgetStatePropertyAll(

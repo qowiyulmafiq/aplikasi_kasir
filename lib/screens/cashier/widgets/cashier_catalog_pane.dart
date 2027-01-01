@@ -7,6 +7,7 @@ import '../../../data/database/app_database.dart';
 import '../../../providers/cart_provider.dart';
 import '../../../providers/category_provider.dart';
 import '../../../providers/inventory_provider.dart';
+import '../../../providers/operational_settings_provider.dart';
 import '../../../providers/system_settings_provider.dart';
 import '../../../utils/cart_helpers.dart';
 import '../../../utils/currency_formatter.dart';
@@ -21,12 +22,36 @@ import '../../../widgets/product_image_widget.dart';
 /// it remains under 25% of a 360dp-tall landscape screen. Non-split layouts
 /// use a compact horizontal list on phones and a responsive card grid from
 /// 600dp upward; split-view layouts keep a bounded horizontal card grid.
-class CashierCatalogPane extends ConsumerWidget {
+class CashierCatalogPane extends ConsumerStatefulWidget {
   final CashierLayout layout;
 
   const CashierCatalogPane({super.key, required this.layout});
 
-  void _openFilterSheet(BuildContext context, WidgetRef ref) {
+  @override
+  ConsumerState<CashierCatalogPane> createState() => _CashierCatalogPaneState();
+}
+
+class _CashierCatalogPaneState extends ConsumerState<CashierCatalogPane> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.text = ref.read(posSearchQueryProvider);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    ref.read(posSearchQueryProvider.notifier).state = '';
+  }
+
+  void _openFilterSheet(BuildContext context) {
     CategoryQuickPickerSheet.show(
       context: context,
       selectedCategory: ref.read(posSelectedCategoryProvider),
@@ -47,14 +72,23 @@ class CashierCatalogPane extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final layout = widget.layout;
     final scheme = Theme.of(context).colorScheme;
     final inventoryState = ref.watch(filteredPosCatalogProvider);
     final searchQuery = ref.watch(posSearchQueryProvider);
+    if (_searchController.text != searchQuery) {
+      _searchController.value = TextEditingValue(
+        text: searchQuery,
+        selection: TextSelection.collapsed(offset: searchQuery.length),
+      );
+    }
     final selectedCategory = ref.watch(posSelectedCategoryProvider);
     final categories = ref.watch(categoryNamesProvider);
-    final showItemImage =
-        ref.watch(systemSettingsNotifierProvider).showItemImage;
+    final systemSettings = ref.watch(systemSettingsNotifierProvider);
+    final showItemImage = systemSettings.showItemImage;
+    final showStockInPos = systemSettings.showStockInPos;
+    final opSettings = ref.watch(operationalSettingsNotifierProvider);
     final cart = ref.watch(cartProvider);
 
     return Column(
@@ -92,9 +126,21 @@ class CashierCatalogPane extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: SearchBar(
+                              controller: _searchController,
                               hintText: 'Cari produk...',
                               leading: Icon(Icons.search,
                                   color: scheme.onSurfaceVariant),
+                              trailing: searchQuery.isNotEmpty
+                                  ? [
+                                      IconButton(
+                                        key: const ValueKey(
+                                            'cashierSearchClearButton'),
+                                        icon: const Icon(Icons.close, size: 18),
+                                        tooltip: 'Hapus Pencarian',
+                                        onPressed: _clearSearch,
+                                      ),
+                                    ]
+                                  : null,
                               elevation: const WidgetStatePropertyAll(0),
                               backgroundColor: WidgetStatePropertyAll(
                                 Theme.of(context).brightness == Brightness.dark
@@ -124,7 +170,7 @@ class CashierCatalogPane extends ConsumerWidget {
                           ),
                           const SizedBox(width: AppSpacing.sm),
                           IconButton.filledTonal(
-                            onPressed: () => _openFilterSheet(context, ref),
+                            onPressed: () => _openFilterSheet(context),
                             icon: const Icon(Icons.tune_outlined),
                             tooltip: 'Filter & Urutkan',
                           ),
@@ -222,11 +268,26 @@ class CashierCatalogPane extends ConsumerWidget {
                       itemBuilder: (context, index) {
                         final barang = daftarBarang[index];
                         final qty = _quantityInCart(cart, barang);
+                        final showStock = showStockInPos &&
+                            opSettings.enableStockManagement &&
+                            barang.kelolaStok;
+                        final isUnavailable = showStock &&
+                            !opSettings.allowZeroStockSales &&
+                            barang.stok <= 0;
+                        final stockBadge = showStock
+                            ? ProductStockBadge(
+                                barang: barang,
+                                showOutOfStockLabel: true,
+                              )
+                            : null;
                         return ProductGridCard(
                           barang: barang,
                           showImage: showItemImage,
                           isSelected: qty > 0,
+                          isDimmed: isUnavailable,
                           onTap: () => addBarangToCart(context, ref, barang),
+                          topLeftOverlay: showItemImage ? stockBadge : null,
+                          categoryTrailing: !showItemImage ? stockBadge : null,
                           topRightOverlay: qty > 0
                               ? ProductQtyBadge(quantity: qty)
                               : null,
@@ -244,12 +305,20 @@ class CashierCatalogPane extends ConsumerWidget {
                           const SizedBox(height: 8),
                       itemBuilder: (context, index) {
                         final barang = daftarBarang[index];
+                        final showStock = showStockInPos &&
+                            opSettings.enableStockManagement &&
+                            barang.kelolaStok;
+                        final isUnavailable = showStock &&
+                            !opSettings.allowZeroStockSales &&
+                            barang.stok <= 0;
                         return SizedBox(
                           height: 84,
                           child: _CashierHorizontalProductCard(
                             barang: barang,
                             quantityInCart: _quantityInCart(cart, barang),
                             showImage: showItemImage,
+                            showStockBadge: showStock,
+                            isDimmed: isUnavailable,
                             dense: true,
                             onTap: () => addBarangToCart(context, ref, barang),
                           ),
@@ -278,12 +347,27 @@ class CashierCatalogPane extends ConsumerWidget {
                     itemBuilder: (context, index) {
                       final barang = daftarBarang[index];
                       final qty = _quantityInCart(cart, barang);
+                      final showStock = showStockInPos &&
+                          opSettings.enableStockManagement &&
+                          barang.kelolaStok;
+                      final isUnavailable = showStock &&
+                          !opSettings.allowZeroStockSales &&
+                          barang.stok <= 0;
                       if (isTablet) {
+                        final stockBadge = showStock
+                            ? ProductStockBadge(
+                                barang: barang,
+                                showOutOfStockLabel: true,
+                              )
+                            : null;
                         return ProductGridCard(
                           barang: barang,
                           showImage: showItemImage,
                           isSelected: qty > 0,
+                          isDimmed: isUnavailable,
                           onTap: () => addBarangToCart(context, ref, barang),
+                          topLeftOverlay: showItemImage ? stockBadge : null,
+                          categoryTrailing: !showItemImage ? stockBadge : null,
                           topRightOverlay: qty > 0
                               ? ProductQtyBadge(quantity: qty)
                               : null,
@@ -293,6 +377,8 @@ class CashierCatalogPane extends ConsumerWidget {
                         barang: barang,
                         quantityInCart: qty,
                         showImage: showItemImage,
+                        showStockBadge: showStock,
+                        isDimmed: isUnavailable,
                         dense: true,
                         onTap: () => addBarangToCart(context, ref, barang),
                       );
@@ -317,6 +403,8 @@ class _CashierHorizontalProductCard extends StatelessWidget {
   final BarangData barang;
   final int quantityInCart;
   final bool showImage;
+  final bool showStockBadge;
+  final bool isDimmed;
   final VoidCallback onTap;
   final bool dense;
 
@@ -325,6 +413,8 @@ class _CashierHorizontalProductCard extends StatelessWidget {
     required this.quantityInCart,
     required this.showImage,
     required this.onTap,
+    this.showStockBadge = false,
+    this.isDimmed = false,
     this.dense = false,
   });
 
@@ -361,72 +451,99 @@ class _CashierHorizontalProductCard extends StatelessWidget {
             overlayColor: WidgetStatePropertyAll(
               scheme.primary.withValues(alpha: 0.08),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(cardPadding),
-              child: Row(
-                children: [
-                  if (showImage) ...[
-                    ProductImageWidget(
-                      imagePath: barang.gambarPath,
-                      namaBarang: barang.nama,
-                      kategori: barang.kategori,
-                      width: imageSize,
-                      height: imageSize,
-                      fit: BoxFit.cover,
-                      borderRadius: AppRadius.sm,
-                    ),
-                    const SizedBox(width: contentGap),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          barang.nama,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            height: 1.15,
-                            color: isSelected
-                                ? scheme.onPrimaryContainer
-                                : scheme.onSurface,
+            child: Opacity(
+              opacity: isDimmed ? 0.58 : 1.0,
+              child: Padding(
+                padding: const EdgeInsets.all(cardPadding),
+                child: Row(
+                  children: [
+                    if (showImage) ...[
+                      ProductImageWidget(
+                        imagePath: barang.gambarPath,
+                        namaBarang: barang.nama,
+                        kategori: barang.kategori,
+                        width: imageSize,
+                        height: imageSize,
+                        fit: BoxFit.cover,
+                        borderRadius: AppRadius.sm,
+                      ),
+                      const SizedBox(width: contentGap),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            barang.nama,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              height: 1.15,
+                              color: isSelected
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurface,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          barang.kategori,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: isSelected
-                                ? scheme.onPrimaryContainer
-                                    .withValues(alpha: 0.8)
-                                : scheme.onSurfaceVariant,
+                          const SizedBox(height: AppSpacing.xs),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  barang.kategori,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: isSelected
+                                        ? scheme.onPrimaryContainer
+                                            .withValues(alpha: 0.8)
+                                        : scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              if (showStockBadge) ...[
+                                const SizedBox(width: AppSpacing.xs),
+                                Flexible(
+                                  flex: 0,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 64),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerRight,
+                                      child: ProductStockBadge(
+                                        barang: barang,
+                                        dense: true,
+                                        showOutOfStockLabel: true,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            CurrencyFormatter.formatRupiah(barang.harga),
-                            maxLines: 1,
-                            style: AppTypography.tabular(
-                              theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: isSelected
-                                    ? scheme.onPrimaryContainer
-                                    : scheme.primary,
+                          const SizedBox(height: AppSpacing.xs),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              CurrencyFormatter.formatRupiah(barang.harga),
+                              maxLines: 1,
+                              style: AppTypography.tabular(
+                                theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: isSelected
+                                      ? scheme.onPrimaryContainer
+                                      : scheme.primary,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

@@ -25,7 +25,7 @@ final transactionsStreamProvider =
 typedef TransactionsStreamRef
     = AutoDisposeStreamProviderRef<List<TransaksiData>>;
 String _$filteredTransactionsHash() =>
-    r'0bc10d51ff112caa6d81f97dbe466ead8d37c21a';
+    r'b80506c07c978c23f958d6384e708015785ab767';
 
 /// See also [filteredTransactions].
 @ProviderFor(filteredTransactions)

@@ -331,6 +331,7 @@ class _QtyStepper extends StatelessWidget {
           _StepperButton(
             icon: Icons.remove,
             color: scheme.error,
+            semanticLabel: 'Kurangi jumlah',
             onTap: onDecrease,
           ),
           SizedBox(
@@ -349,6 +350,7 @@ class _QtyStepper extends StatelessWidget {
           _StepperButton(
             icon: Icons.add,
             color: scheme.primary,
+            semanticLabel: 'Tambah jumlah',
             onTap: onIncrease,
           ),
         ],
@@ -360,22 +362,28 @@ class _QtyStepper extends StatelessWidget {
 class _StepperButton extends StatelessWidget {
   final IconData icon;
   final Color color;
+  final String semanticLabel;
   final VoidCallback onTap;
 
   const _StepperButton({
     required this.icon,
     required this.color,
+    required this.semanticLabel,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: SizedBox(
-        width: 40,
-        height: 40,
-        child: Icon(icon, size: 18, color: color),
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Icon(icon, size: 20, color: color),
+        ),
       ),
     );
   }

@@ -11,6 +11,7 @@ class SystemSettings {
   final String themeColor; // AppThemePreset.id ('navy', 'sage', ...)
   final String posLayoutMode; // 'grid', 'list'
   final bool showItemImage;
+  final bool showStockInPos;
   final bool cashierMode;
   final bool cashierModePromptDismissed;
   final DateTime? lastBackupAt;
@@ -21,6 +22,7 @@ class SystemSettings {
     this.themeColor = 'navy',
     this.posLayoutMode = 'grid',
     this.showItemImage = true,
+    this.showStockInPos = false,
     this.cashierMode = false,
     this.cashierModePromptDismissed = false,
     this.lastBackupAt,
@@ -46,6 +48,7 @@ class SystemSettings {
     String? themeColor,
     String? posLayoutMode,
     bool? showItemImage,
+    bool? showStockInPos,
     bool? cashierMode,
     bool? cashierModePromptDismissed,
     DateTime? lastBackupAt,
@@ -56,6 +59,7 @@ class SystemSettings {
       themeColor: themeColor ?? this.themeColor,
       posLayoutMode: posLayoutMode ?? this.posLayoutMode,
       showItemImage: showItemImage ?? this.showItemImage,
+      showStockInPos: showStockInPos ?? this.showStockInPos,
       cashierMode: cashierMode ?? this.cashierMode,
       cashierModePromptDismissed:
           cashierModePromptDismissed ?? this.cashierModePromptDismissed,
@@ -84,6 +88,8 @@ class SystemSettingsNotifier extends _$SystemSettingsNotifier {
         themeColor: _prefs!.getString('themeColor') ?? state.themeColor,
         posLayoutMode: _prefs!.getString('posLayoutMode') ?? state.posLayoutMode,
         showItemImage: _prefs!.getBool('showItemImage') ?? state.showItemImage,
+        showStockInPos:
+            _prefs!.getBool('showStockInPos') ?? state.showStockInPos,
         cashierMode: _prefs!.getBool('cashierMode') ?? state.cashierMode,
         cashierModePromptDismissed: _prefs!.getBool('cashierModePromptDismissed') ??
             state.cashierModePromptDismissed,
@@ -101,6 +107,7 @@ class SystemSettingsNotifier extends _$SystemSettingsNotifier {
     String? themeColor,
     String? posLayoutMode,
     bool? showItemImage,
+    bool? showStockInPos,
     bool? cashierMode,
     bool? cashierModePromptDismissed,
     DateTime? lastBackupAt,
@@ -110,23 +117,31 @@ class SystemSettingsNotifier extends _$SystemSettingsNotifier {
       themeColor: themeColor,
       posLayoutMode: posLayoutMode,
       showItemImage: showItemImage,
+      showStockInPos: showStockInPos,
       cashierMode: cashierMode,
       cashierModePromptDismissed: cashierModePromptDismissed,
       lastBackupAt: lastBackupAt,
     );
-    _saveToPrefs();
+    _saveToPrefs(state);
   }
 
-  void _saveToPrefs() {
-    if (_prefs == null) return;
-    _prefs!.setString('themeMode', state.themeMode);
-    _prefs!.setString('themeColor', state.themeColor);
-    _prefs!.setString('posLayoutMode', state.posLayoutMode);
-    _prefs!.setBool('showItemImage', state.showItemImage);
-    _prefs!.setBool('cashierMode', state.cashierMode);
-    _prefs!.setBool('cashierModePromptDismissed', state.cashierModePromptDismissed);
-    if (state.lastBackupAt != null) {
-      _prefs!.setString('lastBackupAt', state.lastBackupAt!.toIso8601String());
+  Future<void> _saveToPrefs(SystemSettings snapshot) async {
+    final prefs = _prefs ??= await SharedPreferences.getInstance();
+    await prefs.setString('themeMode', snapshot.themeMode);
+    await prefs.setString('themeColor', snapshot.themeColor);
+    await prefs.setString('posLayoutMode', snapshot.posLayoutMode);
+    await prefs.setBool('showItemImage', snapshot.showItemImage);
+    await prefs.setBool('showStockInPos', snapshot.showStockInPos);
+    await prefs.setBool('cashierMode', snapshot.cashierMode);
+    await prefs.setBool(
+      'cashierModePromptDismissed',
+      snapshot.cashierModePromptDismissed,
+    );
+    if (snapshot.lastBackupAt != null) {
+      await prefs.setString(
+        'lastBackupAt',
+        snapshot.lastBackupAt!.toIso8601String(),
+      );
     }
   }
 }

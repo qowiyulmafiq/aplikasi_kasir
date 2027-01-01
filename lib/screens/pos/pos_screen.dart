@@ -27,7 +27,25 @@ class PosScreen extends ConsumerStatefulWidget {
 }
 
 class _PosScreenState extends ConsumerState<PosScreen> {
+  final TextEditingController _searchController = TextEditingController();
   bool _cashierSuggestionScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.text = ref.read(posSearchQueryProvider);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    ref.read(posSearchQueryProvider.notifier).state = '';
+  }
 
   void _showCartBottomSheet(BuildContext context) {
     CartBottomSheet.show(context);
@@ -98,6 +116,12 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
     final inventoryState = ref.watch(filteredPosCatalogProvider);
     final searchQuery = ref.watch(posSearchQueryProvider);
+    if (_searchController.text != searchQuery) {
+      _searchController.value = TextEditingValue(
+        text: searchQuery,
+        selection: TextSelection.collapsed(offset: searchQuery.length),
+      );
+    }
     final selectedCategory = ref.watch(posSelectedCategoryProvider);
     final selectedSort = ref.watch(posSortOptionProvider);
 
@@ -140,8 +164,19 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               children: [
                 Expanded(
                   child: SearchBar(
+                    controller: _searchController,
                     hintText: 'Cari produk kasir...',
                     leading: Icon(Icons.search, color: scheme.onSurfaceVariant),
+                    trailing: searchQuery.isNotEmpty
+                        ? [
+                            IconButton(
+                              key: const ValueKey('posSearchClearButton'),
+                              icon: const Icon(Icons.close, size: 18),
+                              tooltip: 'Hapus Pencarian',
+                              onPressed: _clearSearch,
+                            ),
+                          ]
+                        : null,
                     elevation: const WidgetStatePropertyAll(0),
                     backgroundColor: WidgetStatePropertyAll(cardSurface),
                     side: WidgetStatePropertyAll(
@@ -286,6 +321,12 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                           : 0;
 
                       final isSelected = quantityInCart > 0;
+                      final showStock = systemSettings.showStockInPos &&
+                          opSettings.enableStockManagement &&
+                          barang.kelolaStok;
+                      final isUnavailable = showStock &&
+                          !opSettings.allowZeroStockSales &&
+                          barang.stok <= 0;
                       return Card(
                         elevation: 0,
                         margin: EdgeInsets.zero,
@@ -305,96 +346,107 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                           onTap: () {
                             addBarangToCart(context, ref, barang);
                           },
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.md),
-                            child: Row(
-                              children: [
-                                if (systemSettings.showItemImage)
-                                  ClipRRect(
-                                    borderRadius:
-                                        BorderRadius.circular(AppRadius.sm),
-                                    child: SizedBox(
-                                      width: 60,
-                                      height: 60,
-                                      child: ProductImageWidget(
-                                        imagePath: barang.gambarPath,
-                                        namaBarang: barang.nama,
-                                        kategori: barang.kategori,
+                          child: Opacity(
+                            opacity: isUnavailable ? 0.58 : 1.0,
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpacing.md),
+                              child: Row(
+                                children: [
+                                  if (systemSettings.showItemImage)
+                                    ClipRRect(
+                                      borderRadius:
+                                          BorderRadius.circular(AppRadius.sm),
+                                      child: SizedBox(
                                         width: 60,
                                         height: 60,
-                                        fit: BoxFit.cover,
+                                        child: ProductImageWidget(
+                                          imagePath: barang.gambarPath,
+                                          namaBarang: barang.nama,
+                                          kategori: barang.kategori,
+                                          width: 60,
+                                          height: 60,
+                                          fit: BoxFit.cover,
+                                        ),
                                       ),
                                     ),
+                                  if (systemSettings.showItemImage)
+                                    const SizedBox(width: AppSpacing.md),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          barang.nama,
+                                          style: theme.textTheme.titleSmall
+                                              ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            color: isSelected
+                                                ? scheme.onPrimaryContainer
+                                                : scheme.onSurface,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: AppSpacing.xs),
+                                        Text(
+                                          barang.kategori,
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            color: isSelected
+                                                ? scheme.onPrimaryContainer
+                                                    .withValues(alpha: 0.8)
+                                                : scheme.onSurfaceVariant,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        if (showStock) ...[
+                                          const SizedBox(height: AppSpacing.xs),
+                                          ProductStockBadge(
+                                            barang: barang,
+                                            dense: true,
+                                            showOutOfStockLabel: true,
+                                          ),
+                                        ],
+                                      ],
+                                    ),
                                   ),
-                                if (systemSettings.showItemImage)
-                                  const SizedBox(width: AppSpacing.md),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
                                       Text(
-                                        barang.nama,
-                                        style: theme.textTheme.titleSmall
-                                            ?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                          color: isSelected
-                                              ? scheme.onPrimaryContainer
-                                              : scheme.onSurface,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(height: AppSpacing.xs),
-                                      Text(
-                                        barang.kategori,
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                          color: isSelected
-                                              ? scheme.onPrimaryContainer
-                                                  .withValues(alpha: 0.8)
-                                              : scheme.onSurfaceVariant,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      CurrencyFormatter.formatRupiah(
-                                          barang.harga),
-                                      style: AppTypography.tabular(
-                                        theme.textTheme.titleSmall?.copyWith(
-                                          fontWeight: FontWeight.w800,
-                                          color: isSelected
-                                              ? scheme.onPrimaryContainer
-                                              : scheme.primary,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: AppSpacing.sm),
-                                    if (isSelected)
-                                      ProductQtyBadge(quantity: quantityInCart)
-                                    else
-                                      SizedBox(
-                                        width: 48,
-                                        height: 48,
-                                        child: Center(
-                                          child: Icon(
-                                            Icons.add_shopping_cart,
-                                            size: 20,
-                                            color: scheme.primary,
+                                        CurrencyFormatter.formatRupiah(
+                                            barang.harga),
+                                        style: AppTypography.tabular(
+                                          theme.textTheme.titleSmall?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                            color: isSelected
+                                                ? scheme.onPrimaryContainer
+                                                : scheme.primary,
                                           ),
                                         ),
                                       ),
-                                  ],
-                                ),
-                              ],
+                                      const SizedBox(height: AppSpacing.sm),
+                                      if (isSelected)
+                                        ProductQtyBadge(quantity: quantityInCart)
+                                      else
+                                        SizedBox(
+                                          width: 48,
+                                          height: 48,
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.add_shopping_cart,
+                                              size: 20,
+                                              color: scheme.primary,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -417,11 +469,29 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     final quantityInCart =
                         cartItemIndex >= 0 ? cart[cartItemIndex].kuantitas : 0;
 
+                    final showStock = systemSettings.showStockInPos &&
+                        opSettings.enableStockManagement &&
+                        barang.kelolaStok;
+                    final isUnavailable = showStock &&
+                        !opSettings.allowZeroStockSales &&
+                        barang.stok <= 0;
+                    final stockBadge = showStock
+                        ? ProductStockBadge(
+                            barang: barang,
+                            showOutOfStockLabel: true,
+                          )
+                        : null;
+
                     return ProductGridCard(
                       barang: barang,
                       showImage: systemSettings.showItemImage,
                       isSelected: quantityInCart > 0,
+                      isDimmed: isUnavailable,
                       onTap: () => addBarangToCart(context, ref, barang),
+                      topLeftOverlay:
+                          systemSettings.showItemImage ? stockBadge : null,
+                      categoryTrailing:
+                          !systemSettings.showItemImage ? stockBadge : null,
                       priceTrailing: Icon(
                         Icons.add_shopping_cart,
                         size: 18,

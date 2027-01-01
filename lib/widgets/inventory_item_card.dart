@@ -121,54 +121,9 @@ class InventoryItemCard extends ConsumerWidget {
     BarangData barang,
   ) {
     final opSettings = ref.watch(operationalSettingsNotifierProvider);
-    if (!opSettings.enableStockManagement) {
+    if (!opSettings.enableStockManagement || !barang.kelolaStok) {
       return const SizedBox.shrink();
     }
-
-    final scheme = Theme.of(context).colorScheme;
-    final semantic = AppSemanticColors.of(context);
-
-    final Color bg;
-    final Color fg;
-    final Color border;
-    final String text;
-
-    if (barang.stok <= 0) {
-      bg = scheme.errorContainer;
-      fg = scheme.onErrorContainer;
-      border = scheme.error.withValues(alpha: 0.4);
-      text = 'Stok: 0';
-    } else if (barang.stok <= barang.stokMinimal) {
-      bg = semantic.warningContainer;
-      fg = semantic.onWarningContainer;
-      border = semantic.warning.withValues(alpha: 0.4);
-      text = 'Stok: ${barang.stok}';
-    } else {
-      bg = semantic.successContainer;
-      fg = semantic.onSuccessContainer;
-      border = semantic.success.withValues(alpha: 0.4);
-      text = 'Stok: ${barang.stok}';
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: border),
-      ),
-      child: Text(
-        text,
-        style: AppTypography.tabular(
-          Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: fg,
-              ),
-        ),
-      ),
-    );
+    return ProductStockBadge(barang: barang);
   }
 }

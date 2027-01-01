@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// 4/8dp spacing tokens aligned with Material 3 & spacing-audit rules.
 /// Structural layout uses 8dp steps (sm, lg, xl, xxl); fine component-internal
@@ -332,10 +331,10 @@ class AppTheme {
 
     final platformTextTheme =
         isDark ? ThemeData.dark().textTheme : ThemeData.light().textTheme;
-    final baseTextTheme = (useGoogleFonts
-            ? GoogleFonts.plusJakartaSansTextTheme(platformTextTheme)
-            : platformTextTheme)
-        .apply(
+    // Font PlusJakartaSans dibundle lokal di assets/fonts/ (offline-first, tanpa
+    // fetch jaringan). Parameter [useGoogleFonts] dipertahankan untuk kompatibilitas test.
+    final baseTextTheme = platformTextTheme.apply(
+      fontFamily: useGoogleFonts ? 'PlusJakartaSans' : null,
       bodyColor: scheme.onSurface,
       displayColor: scheme.onSurface,
     );

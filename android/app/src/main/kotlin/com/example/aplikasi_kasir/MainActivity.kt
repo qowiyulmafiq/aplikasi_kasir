@@ -13,17 +13,26 @@ import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import android.view.WindowManager
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : FlutterActivity() {
     private val keepAwakeChannel = "aplikasi_kasir/keep_awake"
     private val usbPrinterChannel = "aplikasi_kasir/usb_printer"
     private val fileShareChannel = "aplikasi_kasir/file_share"
+    private val secureStorageChannel = "aplikasi_kasir/secure_storage"
     private val usbPermissionAction get() = "$packageName.USB_PERMISSION"
 
     private var usbPermissionResult: MethodChannel.Result? = null
@@ -65,6 +74,11 @@ class MainActivity : FlutterActivity() {
                 } else {
                     result.notImplemented()
                 }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, secureStorageChannel)
+            .setMethodCallHandler { call, result ->
+                handleSecureStorage(call.method, call.arguments, result)
             }
     }
 
@@ -390,7 +404,8 @@ class MainActivity : FlutterActivity() {
         val args = arguments as? Map<*, *>
         val filePath = args?.get("filePath") as? String
         val mimeType = (args?.get("mimeType") as? String)?.takeIf { it.isNotBlank() } ?: "*/*"
-        val subject = args?.get("subject") as? String ?: "Laporan Penjualan"
+        val subject = args?.get("subject") as? String ?: "Bagikan Berkas"
+        val chooserTitle = (args?.get("chooserTitle") as? String)?.takeIf { it.isNotBlank() } ?: subject
         val text = args?.get("text") as? String
 
         if (filePath.isNullOrBlank()) {
@@ -418,7 +433,7 @@ class MainActivity : FlutterActivity() {
                 clipData = ClipData.newRawUri(file.name, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            val chooser = Intent.createChooser(sendIntent, "Bagikan Laporan Penjualan")
+            val chooser = Intent.createChooser(sendIntent, chooserTitle)
             startActivity(chooser)
             result.success(null)
         } catch (e: Exception) {
@@ -427,6 +442,90 @@ class MainActivity : FlutterActivity() {
                 e.message ?: "Gagal membuka menu bagikan.",
                 null
             )
+        }
+    }
+
+    // ==========================================
+    // Android Keystore Secure Storage (AES/GCM)
+    // ==========================================
+
+    private fun handleSecureStorage(
+        method: String,
+        arguments: Any?,
+        result: MethodChannel.Result
+    ) {
+        val args = arguments as? Map<*, *>
+        val key = (args?.get("key") as? String)?.trim()
+        if (key.isNullOrEmpty()) {
+            result.error("INVALID_ARGS", "Key tidak valid.", null)
+            return
+        }
+
+        val prefs = getSharedPreferences("kasir_kulo_secure_prefs", Context.MODE_PRIVATE)
+        try {
+            when (method) {
+                "write" -> {
+                    val value = args["value"] as? String ?: ""
+                    val encrypted = encryptSecret(value)
+                    prefs.edit().putString(key, encrypted).apply()
+                    result.success(null)
+                }
+                "read" -> {
+                    val stored = prefs.getString(key, null)
+                    result.success(if (stored == null) null else decryptSecret(stored))
+                }
+                "delete" -> {
+                    prefs.edit().remove(key).apply()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        } catch (e: Exception) {
+            result.error("SECURE_STORAGE_ERROR", e.message ?: "Gagal mengakses penyimpanan aman.", null)
+        }
+    }
+
+    private fun getOrCreateAesKey(): SecretKey {
+        val alias = "kasir_kulo_secret_key"
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = keyStore.getKey(alias, null) as? SecretKey
+        if (existing != null) return existing
+
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        val spec = KeyGenParameterSpec.Builder(
+            alias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        generator.init(spec)
+        return generator.generateKey()
+    }
+
+    private fun encryptSecret(plainText: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateAesKey())
+        val iv = cipher.iv
+        val cipherBytes = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
+        val combined = ByteArray(iv.size + cipherBytes.size)
+        System.arraycopy(iv, 0, combined, 0, iv.size)
+        System.arraycopy(cipherBytes, 0, combined, iv.size, cipherBytes.size)
+        return Base64.encodeToString(combined, Base64.NO_WRAP)
+    }
+
+    private fun decryptSecret(encoded: String): String? {
+        return try {
+            val combined = Base64.decode(encoded, Base64.NO_WRAP)
+            if (combined.size <= 12) return null
+            val iv = combined.copyOfRange(0, 12)
+            val cipherBytes = combined.copyOfRange(12, combined.size)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateAesKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(cipherBytes), Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
         }
     }
 }

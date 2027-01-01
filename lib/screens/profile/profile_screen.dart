@@ -16,242 +16,15 @@ class ProfileScreen extends ConsumerWidget {
 
   void _showEditProfileModal(BuildContext context, WidgetRef ref) {
     final profile = ref.read(userProfileNotifierProvider);
-    final namaController = TextEditingController(text: profile.namaKasir);
-    final peranController = TextEditingController(text: profile.peran);
-    
-    // Preset shift options
-    const presetShifts = ['Full Day', 'Shift Pagi', 'Shift Sore'];
-    String selectedPreset = presetShifts.contains(profile.namaShift)
-        ? profile.namaShift
-        : 'Kustom...';
-        
-    final shiftController = TextEditingController(text: profile.namaShift);
-    String? selectedAvatarPath = profile.avatarPath;
-
     final screenSize = MediaQuery.sizeOf(context);
     final isDialog = screenSize.width >= kTabletBreakpoint;
-
-    Widget buildContent(BuildContext ctx) {
-      return StatefulBuilder(
-        builder: (context, setStateModal) {
-          final theme = Theme.of(context);
-          final scheme = theme.colorScheme;
-          final modalSurface = theme.brightness == Brightness.dark
-              ? (isDialog ? scheme.surfaceContainer : scheme.surfaceContainerLow)
-              : scheme.surfaceContainerLowest;
-          return Container(
-            decoration: BoxDecoration(
-              color: modalSurface,
-              border: isDialog ? Border.all(color: scheme.outlineVariant) : null,
-              borderRadius: isDialog
-                  ? BorderRadius.circular(AppRadius.lg)
-                  : const BorderRadius.vertical(
-                      top: Radius.circular(AppRadius.xl),
-                    ),
-            ),
-            padding: EdgeInsets.only(
-              top: AppSpacing.lg,
-              left: AppSpacing.lg,
-              right: AppSpacing.lg,
-              bottom: (isDialog ? 0 : MediaQuery.of(context).viewInsets.bottom) +
-                  AppSpacing.lg,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!isDialog) ...[
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: scheme.outlineVariant,
-                          borderRadius: BorderRadius.circular(AppRadius.full),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                  ],
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Edit Profil Kasir',
-                          style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Center(
-                      child: Stack(
-                        alignment: Alignment.bottomRight,
-                        children: [
-                          CircleAvatar(
-                            radius: 40,
-                            backgroundColor: Theme.of(context)
-                                .colorScheme
-                                .primaryContainer,
-                            backgroundImage: selectedAvatarPath != null &&
-                                    File(selectedAvatarPath!).existsSync()
-                                ? FileImage(File(selectedAvatarPath!))
-                                : null,
-                            child: (selectedAvatarPath == null ||
-                                    !File(selectedAvatarPath!).existsSync())
-                                ? Icon(
-                                    Icons.person,
-                                    size: 44,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onPrimaryContainer,
-                                  )
-                                : null,
-                          ),
-                          InkWell(
-                            onTap: () async {
-                              final newPath =
-                                  await ImagePickerHelper.pickAndSaveImage();
-                              if (newPath != null) {
-                                setStateModal(() {
-                                  selectedAvatarPath = newPath;
-                                });
-                              }
-                            },
-                            child: CircleAvatar(
-                              radius: 14,
-                              backgroundColor: scheme.primary,
-                              child: Icon(
-                                Icons.camera_alt,
-                                size: 14,
-                                color: scheme.onPrimary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    CustomTextField(
-                      label: 'Nama Kasir / Pengguna',
-                      isRequired: true,
-                      controller: namaController,
-                      hintText: 'Contoh: Budi Prasetyo',
-                    ),
-                    const SizedBox(height: 16),
-                    CustomTextField(
-                      label: 'Peran / Jabatan',
-                      controller: peranController,
-                      hintText: 'Contoh: Admin / Kasir Utama',
-                    ),
-                    const SizedBox(height: 16),
-                    
-                    // OPSI SHIFT KERJA
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Pilih Shift Kerja',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            'Full Day',
-                            'Shift Pagi',
-                            'Shift Sore',
-                            'Kustom...'
-                          ].map((option) {
-                            final isSelected = selectedPreset == option;
-                            return AppChoiceChip(
-                              label: option,
-                              selected: isSelected,
-                              onSelected: (selected) {
-                                if (selected) {
-                                  setStateModal(() {
-                                    selectedPreset = option;
-                                    if (option != 'Kustom...') {
-                                      shiftController.text = option;
-                                    }
-                                  });
-                                }
-                              },
-                            );
-                          }).toList(),
-                        ),
-                        if (selectedPreset == 'Kustom...') ...[
-                          const SizedBox(height: AppSpacing.md),
-                          CustomTextField(
-                            label: 'Nama Shift Kustom',
-                            controller: shiftController,
-                            hintText: 'Contoh: Shift Malam / Shift 2',
-                          ),
-                        ],
-                      ],
-                    ),
-
-                    const SizedBox(height: AppSpacing.xl),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          final nama = namaController.text.trim();
-                          if (nama.isEmpty) return;
-
-                          final finalShift = shiftController.text.trim().isNotEmpty
-                              ? shiftController.text.trim()
-                              : 'Shift Pagi';
-
-                          ref
-                              .read(userProfileNotifierProvider.notifier)
-                              .updateProfile(
-                                namaKasir: nama,
-                                peran: peranController.text.trim(),
-                                namaShift: finalShift,
-                                avatarPath: selectedAvatarPath,
-                              );
-
-                          final semantic = AppSemanticColors.of(context);
-                          Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Profil berhasil diperbarui!',
-                                style: TextStyle(color: semantic.onSuccess),
-                              ),
-                              backgroundColor: semantic.success,
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.save),
-                        label: const Text('Simpan Profil'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-    }
 
     if (isDialog) {
       showDialog<void>(
         context: context,
         useRootNavigator: true,
         barrierDismissible: true,
-        builder: (ctx) => Dialog(
+        builder: (_) => Dialog(
           backgroundColor: Colors.transparent,
           insetPadding: const EdgeInsets.all(24),
           shape: RoundedRectangleBorder(
@@ -263,7 +36,7 @@ class ProfileScreen extends ConsumerWidget {
               maxWidth: 500,
               maxHeight: screenSize.height * 0.85,
             ),
-            child: buildContent(ctx),
+            child: _EditProfileModal(profile: profile, isDialog: true),
           ),
         ),
       );
@@ -275,7 +48,7 @@ class ProfileScreen extends ConsumerWidget {
       useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: buildContent,
+      builder: (_) => _EditProfileModal(profile: profile, isDialog: false),
     );
   }
 
@@ -544,6 +317,254 @@ class ProfileScreen extends ConsumerWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EditProfileModal extends ConsumerStatefulWidget {
+  final UserProfile profile;
+  final bool isDialog;
+
+  const _EditProfileModal({
+    required this.profile,
+    required this.isDialog,
+  });
+
+  @override
+  ConsumerState<_EditProfileModal> createState() => _EditProfileModalState();
+}
+
+class _EditProfileModalState extends ConsumerState<_EditProfileModal> {
+  static const List<String> _presetShifts = [
+    'Full Day',
+    'Shift Pagi',
+    'Shift Sore',
+  ];
+
+  late final TextEditingController _namaController;
+  late final TextEditingController _peranController;
+  late final TextEditingController _shiftController;
+  late String _selectedPreset;
+  String? _selectedAvatarPath;
+
+  @override
+  void initState() {
+    super.initState();
+    _namaController = TextEditingController(text: widget.profile.namaKasir);
+    _peranController = TextEditingController(text: widget.profile.peran);
+    _shiftController = TextEditingController(text: widget.profile.namaShift);
+    _selectedPreset = _presetShifts.contains(widget.profile.namaShift)
+        ? widget.profile.namaShift
+        : 'Kustom...';
+    _selectedAvatarPath = widget.profile.avatarPath;
+  }
+
+  @override
+  void dispose() {
+    _namaController.dispose();
+    _peranController.dispose();
+    _shiftController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDialog = widget.isDialog;
+    final modalSurface = theme.brightness == Brightness.dark
+        ? (isDialog ? scheme.surfaceContainer : scheme.surfaceContainerLow)
+        : scheme.surfaceContainerLowest;
+    final hasAvatar = _selectedAvatarPath != null &&
+        File(_selectedAvatarPath!).existsSync();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: modalSurface,
+        border: isDialog ? Border.all(color: scheme.outlineVariant) : null,
+        borderRadius: isDialog
+            ? BorderRadius.circular(AppRadius.lg)
+            : const BorderRadius.vertical(
+                top: Radius.circular(AppRadius.xl),
+              ),
+      ),
+      padding: EdgeInsets.only(
+        top: AppSpacing.lg,
+        left: AppSpacing.lg,
+        right: AppSpacing.lg,
+        bottom:
+            (isDialog ? 0 : MediaQuery.of(context).viewInsets.bottom) +
+                AppSpacing.lg,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!isDialog) ...[
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(AppRadius.full),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Edit Profil Kasir',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: Stack(
+                alignment: Alignment.bottomRight,
+                children: [
+                  CircleAvatar(
+                    radius: 40,
+                    backgroundColor: scheme.primaryContainer,
+                    backgroundImage:
+                        hasAvatar ? FileImage(File(_selectedAvatarPath!)) : null,
+                    child: !hasAvatar
+                        ? Icon(
+                            Icons.person,
+                            size: 44,
+                            color: scheme.onPrimaryContainer,
+                          )
+                        : null,
+                  ),
+                  InkWell(
+                    onTap: () async {
+                      final newPath = await ImagePickerHelper
+                          .pickAndSaveImageWithSourcePicker(context);
+                      if (newPath != null && mounted) {
+                        setState(() => _selectedAvatarPath = newPath);
+                      }
+                    },
+                    child: CircleAvatar(
+                      radius: 14,
+                      backgroundColor: scheme.primary,
+                      child: Icon(
+                        Icons.camera_alt,
+                        size: 14,
+                        color: scheme.onPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            CustomTextField(
+              label: 'Nama Kasir / Pengguna',
+              isRequired: true,
+              controller: _namaController,
+              hintText: 'Contoh: Budi Prasetyo',
+            ),
+            const SizedBox(height: 16),
+            CustomTextField(
+              label: 'Peran / Jabatan',
+              controller: _peranController,
+              hintText: 'Contoh: Admin / Kasir Utama',
+            ),
+            const SizedBox(height: 16),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Pilih Shift Kerja',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ..._presetShifts,
+                    'Kustom...',
+                  ].map((option) {
+                    return AppChoiceChip(
+                      label: option,
+                      selected: _selectedPreset == option,
+                      onSelected: (selected) {
+                        if (selected) {
+                          setState(() {
+                            _selectedPreset = option;
+                            if (option != 'Kustom...') {
+                              _shiftController.text = option;
+                            }
+                          });
+                        }
+                      },
+                    );
+                  }).toList(),
+                ),
+                if (_selectedPreset == 'Kustom...') ...[
+                  const SizedBox(height: AppSpacing.md),
+                  CustomTextField(
+                    label: 'Nama Shift Kustom',
+                    controller: _shiftController,
+                    hintText: 'Contoh: Shift Malam / Shift 2',
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: FilledButton.icon(
+                onPressed: () {
+                  final nama = _namaController.text.trim();
+                  if (nama.isEmpty) return;
+
+                  final finalShift = _shiftController.text.trim().isNotEmpty
+                      ? _shiftController.text.trim()
+                      : 'Shift Pagi';
+
+                  ref.read(userProfileNotifierProvider.notifier).updateProfile(
+                        namaKasir: nama,
+                        peran: _peranController.text.trim(),
+                        namaShift: finalShift,
+                        avatarPath: _selectedAvatarPath,
+                      );
+
+                  final semantic = AppSemanticColors.of(context);
+                  final messenger = ScaffoldMessenger.of(context);
+                  Navigator.pop(context);
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Profil berhasil diperbarui!',
+                        style: TextStyle(color: semantic.onSuccess),
+                      ),
+                      backgroundColor: semantic.success,
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.save),
+                label: const Text('Simpan Profil'),
+              ),
+            ),
+          ],
         ),
       ),
     );

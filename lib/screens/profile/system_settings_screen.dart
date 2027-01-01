@@ -211,19 +211,20 @@ class SystemSettingsScreen extends ConsumerWidget {
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
+                  key: const ValueKey('systemShowStockInPosSwitch'),
                   title: Text(
-                    'Mode Kasir',
+                    'Tampilkan Stok di Kasir',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   subtitle: Text(
-                    'Tata letak kasir layar lebar tanpa navigasi bawah',
+                    'Tampilkan sisa stok dan status Habis pada kartu produk kasir',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                   ),
-                  value: settings.cashierMode,
+                  value: settings.showStockInPos,
                   onChanged: (bool value) {
-                    notifier.updateSettings(cashierMode: value);
+                    notifier.updateSettings(showStockInPos: value);
                   },
                 ),
               ],

@@ -108,7 +108,7 @@ List<TransaksiData> filteredTransactions(FilteredTransactionsRef ref) {
 
   final now = DateTime.now();
 
-  return transactions.where((t) {
+  final result = transactions.where((t) {
     // Jika sedang melakukan pencarian ID, cari di semua tanggal
     final bool dateMatch = searchQuery.isNotEmpty
         ? true
@@ -142,7 +142,15 @@ List<TransaksiData> filteredTransactions(FilteredTransactionsRef ref) {
     }
 
     return dateMatch && searchMatch;
-  }).toList().reversed.toList();
+  }).toList();
+
+  // Selalu urutkan kronologis terbaru agar transaksi lama yang di-pull dari
+  // Cloudflare D1 (dengan ID lokal baru) tetap berada di hari & urutan yang benar.
+  result.sort((a, b) {
+    final cmp = b.tanggalTransaksi.compareTo(a.tanggalTransaksi);
+    return cmp != 0 ? cmp : b.id.compareTo(a.id);
+  });
+  return result;
 }
 
 @riverpod

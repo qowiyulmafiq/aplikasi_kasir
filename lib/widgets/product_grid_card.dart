@@ -30,6 +30,7 @@ class ProductGridCard extends StatelessWidget {
   final VoidCallback onTap;
   final bool showImage;
   final bool isSelected;
+  final bool isDimmed;
   final Widget? topLeftOverlay;
   final Widget? topRightOverlay;
   final Widget? categoryTrailing;
@@ -41,6 +42,7 @@ class ProductGridCard extends StatelessWidget {
     required this.onTap,
     this.showImage = true,
     this.isSelected = false,
+    this.isDimmed = false,
     this.topLeftOverlay,
     this.topRightOverlay,
     this.categoryTrailing,
@@ -86,7 +88,9 @@ class ProductGridCard extends StatelessWidget {
             overlayColor: WidgetStatePropertyAll(
               scheme.primary.withValues(alpha: 0.08),
             ),
-            child: Column(
+            child: Opacity(
+              opacity: isDimmed ? 0.58 : 1.0,
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (showImage)
@@ -184,6 +188,7 @@ class ProductGridCard extends StatelessWidget {
                 ),
               ],
             ),
+            ),
           ),
           if (topRightOverlay != null)
             Positioned(
@@ -251,6 +256,72 @@ class ProductQtyBadge extends StatelessWidget {
               fontWeight: FontWeight.w800,
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shared stock status badge reused by Inventory, POS, and Cashier Mode so
+/// out-of-stock and low-stock indicators stay consistent everywhere.
+class ProductStockBadge extends StatelessWidget {
+  final BarangData barang;
+  final bool dense;
+  final bool showOutOfStockLabel;
+
+  const ProductStockBadge({
+    super.key,
+    required this.barang,
+    this.dense = false,
+    this.showOutOfStockLabel = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final semantic = AppSemanticColors.of(context);
+
+    final Color bg;
+    final Color fg;
+    final Color border;
+    final String text;
+
+    if (barang.stok <= 0) {
+      bg = scheme.errorContainer;
+      fg = scheme.onErrorContainer;
+      border = scheme.error.withValues(alpha: 0.4);
+      text = showOutOfStockLabel ? 'Habis' : 'Stok: 0';
+    } else if (barang.stok <= barang.stokMinimal) {
+      bg = semantic.warningContainer;
+      fg = semantic.onWarningContainer;
+      border = semantic.warning.withValues(alpha: 0.4);
+      text = dense ? 'Sisa ${barang.stok}' : 'Stok: ${barang.stok}';
+    } else {
+      bg = semantic.successContainer;
+      fg = semantic.onSuccessContainer;
+      border = semantic.success.withValues(alpha: 0.4);
+      text = 'Stok: ${barang.stok}';
+    }
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: dense ? 6 : AppSpacing.sm,
+        vertical: dense ? 1 : AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: border),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        style: AppTypography.tabular(
+          Theme.of(context).textTheme.labelSmall?.copyWith(
+                fontSize: dense ? 10 : null,
+                fontWeight: FontWeight.w700,
+                color: fg,
+              ),
         ),
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/cloudflare_sync_service.dart';
+import '../services/secure_storage_service.dart';
 import '../utils/date_formatter.dart';
 import 'database_provider.dart';
 
@@ -75,6 +76,7 @@ class CloudflareSyncNotifier extends StateNotifier<CloudflareSyncState> {
 
   final Ref _ref;
   SharedPreferences? _prefs;
+  bool _hasLocalMutation = false;
 
   CloudflareSyncNotifier(this._ref) : super(const CloudflareSyncState()) {
     _load();
@@ -86,10 +88,23 @@ class CloudflareSyncNotifier extends StateNotifier<CloudflareSyncState> {
 
   Future<void> _load() async {
     final prefs = await _ensurePrefs();
-    if (!mounted) return;
+    final secureStorage = _ref.read(secureStorageServiceProvider);
+
+    var token = await secureStorage.read(_kApiToken) ?? '';
+    // Migrasi otomatis token plaintext lama dari SharedPreferences ke penyimpanan terenkripsi.
+    if (token.isEmpty) {
+      final legacyPlain = prefs.getString(_kApiToken) ?? '';
+      if (legacyPlain.isNotEmpty) {
+        token = legacyPlain;
+        await secureStorage.write(_kApiToken, legacyPlain);
+        await prefs.remove(_kApiToken);
+      }
+    }
+
+    if (!mounted || _hasLocalMutation) return;
     state = state.copyWith(
       workerUrl: prefs.getString(_kWorkerUrl) ?? '',
-      apiToken: prefs.getString(_kApiToken) ?? '',
+      apiToken: token,
       storeId: prefs.getString(_kStoreId) ?? 'default',
       lastSyncCursor: prefs.getString(_kLastSyncCursor),
       lastSyncTime: prefs.getString(_kLastSyncTime),
@@ -104,6 +119,7 @@ class CloudflareSyncNotifier extends StateNotifier<CloudflareSyncState> {
     required String apiToken,
     String storeId = 'default',
   }) async {
+    _hasLocalMutation = true;
     final cleanUrl = workerUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final cleanToken = apiToken.trim();
     final cleanStore = storeId.trim().isEmpty ? 'default' : storeId.trim();
@@ -116,7 +132,8 @@ class CloudflareSyncNotifier extends StateNotifier<CloudflareSyncState> {
         (prevUrl.isNotEmpty && prevStore != cleanStore);
 
     await prefs.setString(_kWorkerUrl, cleanUrl);
-    await prefs.setString(_kApiToken, cleanToken);
+    await prefs.remove(_kApiToken); // Pastikan tidak tersimpan plaintext.
+    await _ref.read(secureStorageServiceProvider).write(_kApiToken, cleanToken);
     await prefs.setString(_kStoreId, cleanStore);
 
     if (targetChanged) {
@@ -141,9 +158,11 @@ class CloudflareSyncNotifier extends StateNotifier<CloudflareSyncState> {
 
   /// Menghapus konfigurasi Cloudflare (berguna saat ingin beralih akun/database).
   Future<void> clearConfig() async {
+    _hasLocalMutation = true;
     final prefs = await _ensurePrefs();
     await prefs.remove(_kWorkerUrl);
     await prefs.remove(_kApiToken);
+    await _ref.read(secureStorageServiceProvider).delete(_kApiToken);
     await prefs.remove(_kStoreId);
     await prefs.remove(_kLastSyncCursor);
     await prefs.remove(_kLastSyncTime);

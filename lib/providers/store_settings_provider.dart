@@ -88,16 +88,16 @@ class StoreSettingsNotifier extends _$StoreSettingsNotifier {
       ukuranKertas: ukuranKertas,
       tampilkanNamaKasir: tampilkanNamaKasir,
     );
-    _saveToPrefs();
+    _saveToPrefs(state);
   }
 
-  void _saveToPrefs() {
-    if (_prefs == null) return;
-    _prefs!.setString('namaToko', state.namaToko);
-    _prefs!.setString('alamat', state.alamat);
-    _prefs!.setString('telepon', state.telepon);
-    _prefs!.setString('pesanFooter', state.pesanFooter);
-    _prefs!.setString('ukuranKertas', state.ukuranKertas);
-    _prefs!.setBool('tampilkanNamaKasir', state.tampilkanNamaKasir);
+  Future<void> _saveToPrefs(StoreSettings snapshot) async {
+    final prefs = _prefs ??= await SharedPreferences.getInstance();
+    await prefs.setString('namaToko', snapshot.namaToko);
+    await prefs.setString('alamat', snapshot.alamat);
+    await prefs.setString('telepon', snapshot.telepon);
+    await prefs.setString('pesanFooter', snapshot.pesanFooter);
+    await prefs.setString('ukuranKertas', snapshot.ukuranKertas);
+    await prefs.setBool('tampilkanNamaKasir', snapshot.tampilkanNamaKasir);
   }
 }

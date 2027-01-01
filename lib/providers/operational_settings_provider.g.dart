@@ -7,12 +7,12 @@ part of 'operational_settings_provider.dart';
 // **************************************************************************
 
 String _$operationalSettingsNotifierHash() =>
-    r'e8d90eddb0abe81cd230a05f6053dc09b7de52a8';
+    r'd98fbf0a8ad6b1e970230af4bd4588b3603a7997';
 
 /// See also [OperationalSettingsNotifier].
 @ProviderFor(OperationalSettingsNotifier)
-final operationalSettingsNotifierProvider = AutoDisposeNotifierProvider<
-    OperationalSettingsNotifier, OperationalSettings>.internal(
+final operationalSettingsNotifierProvider =
+    NotifierProvider<OperationalSettingsNotifier, OperationalSettings>.internal(
   OperationalSettingsNotifier.new,
   name: r'operationalSettingsNotifierProvider',
   debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
@@ -22,7 +22,6 @@ final operationalSettingsNotifierProvider = AutoDisposeNotifierProvider<
   allTransitiveDependencies: null,
 );
 
-typedef _$OperationalSettingsNotifier
-    = AutoDisposeNotifier<OperationalSettings>;
+typedef _$OperationalSettingsNotifier = Notifier<OperationalSettings>;
 // ignore_for_file: type=lint
 // ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member

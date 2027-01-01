@@ -2221,6 +2221,547 @@ class DeletedBarangCompanion extends UpdateCompanion<DeletedBarangData> {
   }
 }
 
+class $DeletedKategoriTable extends DeletedKategori
+    with TableInfo<$DeletedKategoriTable, DeletedKategoriData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DeletedKategoriTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _kategoriIdMeta =
+      const VerificationMeta('kategoriId');
+  @override
+  late final GeneratedColumn<int> kategoriId = GeneratedColumn<int>(
+      'kategori_id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _deletedAtMeta =
+      const VerificationMeta('deletedAt');
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+      'deleted_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [id, kategoriId, syncId, deletedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'deleted_kategori';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<DeletedKategoriData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('kategori_id')) {
+      context.handle(
+          _kategoriIdMeta,
+          kategoriId.isAcceptableOrUnknown(
+              data['kategori_id']!, _kategoriIdMeta));
+    } else if (isInserting) {
+      context.missing(_kategoriIdMeta);
+    }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(_deletedAtMeta,
+          deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DeletedKategoriData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DeletedKategoriData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      kategoriId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}kategori_id'])!,
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id']),
+      deletedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at'])!,
+    );
+  }
+
+  @override
+  $DeletedKategoriTable createAlias(String alias) {
+    return $DeletedKategoriTable(attachedDatabase, alias);
+  }
+}
+
+class DeletedKategoriData extends DataClass
+    implements Insertable<DeletedKategoriData> {
+  final int id;
+  final int kategoriId;
+  final String? syncId;
+  final DateTime deletedAt;
+  const DeletedKategoriData(
+      {required this.id,
+      required this.kategoriId,
+      this.syncId,
+      required this.deletedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['kategori_id'] = Variable<int>(kategoriId);
+    if (!nullToAbsent || syncId != null) {
+      map['sync_id'] = Variable<String>(syncId);
+    }
+    map['deleted_at'] = Variable<DateTime>(deletedAt);
+    return map;
+  }
+
+  DeletedKategoriCompanion toCompanion(bool nullToAbsent) {
+    return DeletedKategoriCompanion(
+      id: Value(id),
+      kategoriId: Value(kategoriId),
+      syncId:
+          syncId == null && nullToAbsent ? const Value.absent() : Value(syncId),
+      deletedAt: Value(deletedAt),
+    );
+  }
+
+  factory DeletedKategoriData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DeletedKategoriData(
+      id: serializer.fromJson<int>(json['id']),
+      kategoriId: serializer.fromJson<int>(json['kategoriId']),
+      syncId: serializer.fromJson<String?>(json['syncId']),
+      deletedAt: serializer.fromJson<DateTime>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'kategoriId': serializer.toJson<int>(kategoriId),
+      'syncId': serializer.toJson<String?>(syncId),
+      'deletedAt': serializer.toJson<DateTime>(deletedAt),
+    };
+  }
+
+  DeletedKategoriData copyWith(
+          {int? id,
+          int? kategoriId,
+          Value<String?> syncId = const Value.absent(),
+          DateTime? deletedAt}) =>
+      DeletedKategoriData(
+        id: id ?? this.id,
+        kategoriId: kategoriId ?? this.kategoriId,
+        syncId: syncId.present ? syncId.value : this.syncId,
+        deletedAt: deletedAt ?? this.deletedAt,
+      );
+  DeletedKategoriData copyWithCompanion(DeletedKategoriCompanion data) {
+    return DeletedKategoriData(
+      id: data.id.present ? data.id.value : this.id,
+      kategoriId:
+          data.kategoriId.present ? data.kategoriId.value : this.kategoriId,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeletedKategoriData(')
+          ..write('id: $id, ')
+          ..write('kategoriId: $kategoriId, ')
+          ..write('syncId: $syncId, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, kategoriId, syncId, deletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DeletedKategoriData &&
+          other.id == this.id &&
+          other.kategoriId == this.kategoriId &&
+          other.syncId == this.syncId &&
+          other.deletedAt == this.deletedAt);
+}
+
+class DeletedKategoriCompanion extends UpdateCompanion<DeletedKategoriData> {
+  final Value<int> id;
+  final Value<int> kategoriId;
+  final Value<String?> syncId;
+  final Value<DateTime> deletedAt;
+  const DeletedKategoriCompanion({
+    this.id = const Value.absent(),
+    this.kategoriId = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+  });
+  DeletedKategoriCompanion.insert({
+    this.id = const Value.absent(),
+    required int kategoriId,
+    this.syncId = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+  }) : kategoriId = Value(kategoriId);
+  static Insertable<DeletedKategoriData> custom({
+    Expression<int>? id,
+    Expression<int>? kategoriId,
+    Expression<String>? syncId,
+    Expression<DateTime>? deletedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (kategoriId != null) 'kategori_id': kategoriId,
+      if (syncId != null) 'sync_id': syncId,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+    });
+  }
+
+  DeletedKategoriCompanion copyWith(
+      {Value<int>? id,
+      Value<int>? kategoriId,
+      Value<String?>? syncId,
+      Value<DateTime>? deletedAt}) {
+    return DeletedKategoriCompanion(
+      id: id ?? this.id,
+      kategoriId: kategoriId ?? this.kategoriId,
+      syncId: syncId ?? this.syncId,
+      deletedAt: deletedAt ?? this.deletedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (kategoriId.present) {
+      map['kategori_id'] = Variable<int>(kategoriId.value);
+    }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeletedKategoriCompanion(')
+          ..write('id: $id, ')
+          ..write('kategoriId: $kategoriId, ')
+          ..write('syncId: $syncId, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PendingStockDeltasTable extends PendingStockDeltas
+    with TableInfo<$PendingStockDeltasTable, PendingStockDelta> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PendingStockDeltasTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _barangSyncIdMeta =
+      const VerificationMeta('barangSyncId');
+  @override
+  late final GeneratedColumn<String> barangSyncId = GeneratedColumn<String>(
+      'barang_sync_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _deltaMeta = const VerificationMeta('delta');
+  @override
+  late final GeneratedColumn<int> delta = GeneratedColumn<int>(
+      'delta', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _deltaIdMeta =
+      const VerificationMeta('deltaId');
+  @override
+  late final GeneratedColumn<String> deltaId = GeneratedColumn<String>(
+      'delta_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [barangSyncId, delta, deltaId, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pending_stock_deltas';
+  @override
+  VerificationContext validateIntegrity(Insertable<PendingStockDelta> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('barang_sync_id')) {
+      context.handle(
+          _barangSyncIdMeta,
+          barangSyncId.isAcceptableOrUnknown(
+              data['barang_sync_id']!, _barangSyncIdMeta));
+    } else if (isInserting) {
+      context.missing(_barangSyncIdMeta);
+    }
+    if (data.containsKey('delta')) {
+      context.handle(
+          _deltaMeta, delta.isAcceptableOrUnknown(data['delta']!, _deltaMeta));
+    } else if (isInserting) {
+      context.missing(_deltaMeta);
+    }
+    if (data.containsKey('delta_id')) {
+      context.handle(_deltaIdMeta,
+          deltaId.isAcceptableOrUnknown(data['delta_id']!, _deltaIdMeta));
+    } else if (isInserting) {
+      context.missing(_deltaIdMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {barangSyncId};
+  @override
+  PendingStockDelta map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PendingStockDelta(
+      barangSyncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}barang_sync_id'])!,
+      delta: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}delta'])!,
+      deltaId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}delta_id'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $PendingStockDeltasTable createAlias(String alias) {
+    return $PendingStockDeltasTable(attachedDatabase, alias);
+  }
+}
+
+class PendingStockDelta extends DataClass
+    implements Insertable<PendingStockDelta> {
+  final String barangSyncId;
+  final int delta;
+  final String deltaId;
+  final DateTime updatedAt;
+  const PendingStockDelta(
+      {required this.barangSyncId,
+      required this.delta,
+      required this.deltaId,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['barang_sync_id'] = Variable<String>(barangSyncId);
+    map['delta'] = Variable<int>(delta);
+    map['delta_id'] = Variable<String>(deltaId);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  PendingStockDeltasCompanion toCompanion(bool nullToAbsent) {
+    return PendingStockDeltasCompanion(
+      barangSyncId: Value(barangSyncId),
+      delta: Value(delta),
+      deltaId: Value(deltaId),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory PendingStockDelta.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PendingStockDelta(
+      barangSyncId: serializer.fromJson<String>(json['barangSyncId']),
+      delta: serializer.fromJson<int>(json['delta']),
+      deltaId: serializer.fromJson<String>(json['deltaId']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'barangSyncId': serializer.toJson<String>(barangSyncId),
+      'delta': serializer.toJson<int>(delta),
+      'deltaId': serializer.toJson<String>(deltaId),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  PendingStockDelta copyWith(
+          {String? barangSyncId,
+          int? delta,
+          String? deltaId,
+          DateTime? updatedAt}) =>
+      PendingStockDelta(
+        barangSyncId: barangSyncId ?? this.barangSyncId,
+        delta: delta ?? this.delta,
+        deltaId: deltaId ?? this.deltaId,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  PendingStockDelta copyWithCompanion(PendingStockDeltasCompanion data) {
+    return PendingStockDelta(
+      barangSyncId: data.barangSyncId.present
+          ? data.barangSyncId.value
+          : this.barangSyncId,
+      delta: data.delta.present ? data.delta.value : this.delta,
+      deltaId: data.deltaId.present ? data.deltaId.value : this.deltaId,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingStockDelta(')
+          ..write('barangSyncId: $barangSyncId, ')
+          ..write('delta: $delta, ')
+          ..write('deltaId: $deltaId, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(barangSyncId, delta, deltaId, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PendingStockDelta &&
+          other.barangSyncId == this.barangSyncId &&
+          other.delta == this.delta &&
+          other.deltaId == this.deltaId &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PendingStockDeltasCompanion extends UpdateCompanion<PendingStockDelta> {
+  final Value<String> barangSyncId;
+  final Value<int> delta;
+  final Value<String> deltaId;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const PendingStockDeltasCompanion({
+    this.barangSyncId = const Value.absent(),
+    this.delta = const Value.absent(),
+    this.deltaId = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PendingStockDeltasCompanion.insert({
+    required String barangSyncId,
+    required int delta,
+    required String deltaId,
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : barangSyncId = Value(barangSyncId),
+        delta = Value(delta),
+        deltaId = Value(deltaId);
+  static Insertable<PendingStockDelta> custom({
+    Expression<String>? barangSyncId,
+    Expression<int>? delta,
+    Expression<String>? deltaId,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (barangSyncId != null) 'barang_sync_id': barangSyncId,
+      if (delta != null) 'delta': delta,
+      if (deltaId != null) 'delta_id': deltaId,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PendingStockDeltasCompanion copyWith(
+      {Value<String>? barangSyncId,
+      Value<int>? delta,
+      Value<String>? deltaId,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return PendingStockDeltasCompanion(
+      barangSyncId: barangSyncId ?? this.barangSyncId,
+      delta: delta ?? this.delta,
+      deltaId: deltaId ?? this.deltaId,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (barangSyncId.present) {
+      map['barang_sync_id'] = Variable<String>(barangSyncId.value);
+    }
+    if (delta.present) {
+      map['delta'] = Variable<int>(delta.value);
+    }
+    if (deltaId.present) {
+      map['delta_id'] = Variable<String>(deltaId.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingStockDeltasCompanion(')
+          ..write('barangSyncId: $barangSyncId, ')
+          ..write('delta: $delta, ')
+          ..write('deltaId: $deltaId, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2230,12 +2771,23 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $DetailTransaksiTable(this);
   late final $KategoriTable kategori = $KategoriTable(this);
   late final $DeletedBarangTable deletedBarang = $DeletedBarangTable(this);
+  late final $DeletedKategoriTable deletedKategori =
+      $DeletedKategoriTable(this);
+  late final $PendingStockDeltasTable pendingStockDeltas =
+      $PendingStockDeltasTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [barang, transaksi, detailTransaksi, kategori, deletedBarang];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+        barang,
+        transaksi,
+        detailTransaksi,
+        kategori,
+        deletedBarang,
+        deletedKategori,
+        pendingStockDeltas
+      ];
 }
 
 typedef $$BarangTableCreateCompanionBuilder = BarangCompanion Function({
@@ -3508,6 +4060,320 @@ typedef $$DeletedBarangTableProcessedTableManager = ProcessedTableManager<
     ),
     DeletedBarangData,
     PrefetchHooks Function()>;
+typedef $$DeletedKategoriTableCreateCompanionBuilder = DeletedKategoriCompanion
+    Function({
+  Value<int> id,
+  required int kategoriId,
+  Value<String?> syncId,
+  Value<DateTime> deletedAt,
+});
+typedef $$DeletedKategoriTableUpdateCompanionBuilder = DeletedKategoriCompanion
+    Function({
+  Value<int> id,
+  Value<int> kategoriId,
+  Value<String?> syncId,
+  Value<DateTime> deletedAt,
+});
+
+class $$DeletedKategoriTableFilterComposer
+    extends Composer<_$AppDatabase, $DeletedKategoriTable> {
+  $$DeletedKategoriTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get kategoriId => $composableBuilder(
+      column: $table.kategoriId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$DeletedKategoriTableOrderingComposer
+    extends Composer<_$AppDatabase, $DeletedKategoriTable> {
+  $$DeletedKategoriTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get kategoriId => $composableBuilder(
+      column: $table.kategoriId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$DeletedKategoriTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DeletedKategoriTable> {
+  $$DeletedKategoriTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get kategoriId => $composableBuilder(
+      column: $table.kategoriId, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$DeletedKategoriTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $DeletedKategoriTable,
+    DeletedKategoriData,
+    $$DeletedKategoriTableFilterComposer,
+    $$DeletedKategoriTableOrderingComposer,
+    $$DeletedKategoriTableAnnotationComposer,
+    $$DeletedKategoriTableCreateCompanionBuilder,
+    $$DeletedKategoriTableUpdateCompanionBuilder,
+    (
+      DeletedKategoriData,
+      BaseReferences<_$AppDatabase, $DeletedKategoriTable, DeletedKategoriData>
+    ),
+    DeletedKategoriData,
+    PrefetchHooks Function()> {
+  $$DeletedKategoriTableTableManager(
+      _$AppDatabase db, $DeletedKategoriTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DeletedKategoriTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DeletedKategoriTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DeletedKategoriTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int> kategoriId = const Value.absent(),
+            Value<String?> syncId = const Value.absent(),
+            Value<DateTime> deletedAt = const Value.absent(),
+          }) =>
+              DeletedKategoriCompanion(
+            id: id,
+            kategoriId: kategoriId,
+            syncId: syncId,
+            deletedAt: deletedAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required int kategoriId,
+            Value<String?> syncId = const Value.absent(),
+            Value<DateTime> deletedAt = const Value.absent(),
+          }) =>
+              DeletedKategoriCompanion.insert(
+            id: id,
+            kategoriId: kategoriId,
+            syncId: syncId,
+            deletedAt: deletedAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$DeletedKategoriTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $DeletedKategoriTable,
+    DeletedKategoriData,
+    $$DeletedKategoriTableFilterComposer,
+    $$DeletedKategoriTableOrderingComposer,
+    $$DeletedKategoriTableAnnotationComposer,
+    $$DeletedKategoriTableCreateCompanionBuilder,
+    $$DeletedKategoriTableUpdateCompanionBuilder,
+    (
+      DeletedKategoriData,
+      BaseReferences<_$AppDatabase, $DeletedKategoriTable, DeletedKategoriData>
+    ),
+    DeletedKategoriData,
+    PrefetchHooks Function()>;
+typedef $$PendingStockDeltasTableCreateCompanionBuilder
+    = PendingStockDeltasCompanion Function({
+  required String barangSyncId,
+  required int delta,
+  required String deltaId,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+typedef $$PendingStockDeltasTableUpdateCompanionBuilder
+    = PendingStockDeltasCompanion Function({
+  Value<String> barangSyncId,
+  Value<int> delta,
+  Value<String> deltaId,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$PendingStockDeltasTableFilterComposer
+    extends Composer<_$AppDatabase, $PendingStockDeltasTable> {
+  $$PendingStockDeltasTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get barangSyncId => $composableBuilder(
+      column: $table.barangSyncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get delta => $composableBuilder(
+      column: $table.delta, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get deltaId => $composableBuilder(
+      column: $table.deltaId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PendingStockDeltasTableOrderingComposer
+    extends Composer<_$AppDatabase, $PendingStockDeltasTable> {
+  $$PendingStockDeltasTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get barangSyncId => $composableBuilder(
+      column: $table.barangSyncId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get delta => $composableBuilder(
+      column: $table.delta, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get deltaId => $composableBuilder(
+      column: $table.deltaId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PendingStockDeltasTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PendingStockDeltasTable> {
+  $$PendingStockDeltasTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get barangSyncId => $composableBuilder(
+      column: $table.barangSyncId, builder: (column) => column);
+
+  GeneratedColumn<int> get delta =>
+      $composableBuilder(column: $table.delta, builder: (column) => column);
+
+  GeneratedColumn<String> get deltaId =>
+      $composableBuilder(column: $table.deltaId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$PendingStockDeltasTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PendingStockDeltasTable,
+    PendingStockDelta,
+    $$PendingStockDeltasTableFilterComposer,
+    $$PendingStockDeltasTableOrderingComposer,
+    $$PendingStockDeltasTableAnnotationComposer,
+    $$PendingStockDeltasTableCreateCompanionBuilder,
+    $$PendingStockDeltasTableUpdateCompanionBuilder,
+    (
+      PendingStockDelta,
+      BaseReferences<_$AppDatabase, $PendingStockDeltasTable, PendingStockDelta>
+    ),
+    PendingStockDelta,
+    PrefetchHooks Function()> {
+  $$PendingStockDeltasTableTableManager(
+      _$AppDatabase db, $PendingStockDeltasTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PendingStockDeltasTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PendingStockDeltasTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PendingStockDeltasTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> barangSyncId = const Value.absent(),
+            Value<int> delta = const Value.absent(),
+            Value<String> deltaId = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PendingStockDeltasCompanion(
+            barangSyncId: barangSyncId,
+            delta: delta,
+            deltaId: deltaId,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String barangSyncId,
+            required int delta,
+            required String deltaId,
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PendingStockDeltasCompanion.insert(
+            barangSyncId: barangSyncId,
+            delta: delta,
+            deltaId: deltaId,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PendingStockDeltasTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PendingStockDeltasTable,
+    PendingStockDelta,
+    $$PendingStockDeltasTableFilterComposer,
+    $$PendingStockDeltasTableOrderingComposer,
+    $$PendingStockDeltasTableAnnotationComposer,
+    $$PendingStockDeltasTableCreateCompanionBuilder,
+    $$PendingStockDeltasTableUpdateCompanionBuilder,
+    (
+      PendingStockDelta,
+      BaseReferences<_$AppDatabase, $PendingStockDeltasTable, PendingStockDelta>
+    ),
+    PendingStockDelta,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3522,4 +4388,8 @@ class $AppDatabaseManager {
       $$KategoriTableTableManager(_db, _db.kategori);
   $$DeletedBarangTableTableManager get deletedBarang =>
       $$DeletedBarangTableTableManager(_db, _db.deletedBarang);
+  $$DeletedKategoriTableTableManager get deletedKategori =>
+      $$DeletedKategoriTableTableManager(_db, _db.deletedKategori);
+  $$PendingStockDeltasTableTableManager get pendingStockDeltas =>
+      $$PendingStockDeltasTableTableManager(_db, _db.pendingStockDeltas);
 }

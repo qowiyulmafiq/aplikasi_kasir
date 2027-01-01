@@ -165,26 +165,40 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
                     contentPadding: EdgeInsets.zero,
                   ),
 
-                  const SizedBox(height: AppSpacing.xxl),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Pengaturan berhasil disimpan!',
-                              style: TextStyle(color: semantic.onSuccess),
-                            ),
-                            backgroundColor: semantic.success,
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.save),
-                      label: const Text('Simpan Pengaturan'),
+                  const SizedBox(height: AppSpacing.xl),
+                  Container(
+                    key: const ValueKey('storeAutoSaveNotice'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.md,
                     ),
-                  )
+                    decoration: BoxDecoration(
+                      color: semantic.successContainer,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(
+                        color: semantic.success.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle_outline,
+                          size: 18,
+                          color: semantic.onSuccessContainer,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'Perubahan informasi toko & struk tersimpan otomatis.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: semantic.onSuccessContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -348,10 +362,16 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
 
             // INFO TRANSAKSI
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(dateFormat.format(now),
-                    style: const TextStyle(fontSize: 10)),
+                Expanded(
+                  child: Text(
+                    dateFormat.format(now),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10),
+                  ),
+                ),
+                const SizedBox(width: 4),
                 const Text('#TRX-0001', style: TextStyle(fontSize: 10)),
               ],
             ),
@@ -378,27 +398,47 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
 
             // TOTAL DUMMY
             const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('TOTAL',
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                Text('Rp 42.000',
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                Expanded(
+                  child: Text(
+                    'TOTAL',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                ),
+                SizedBox(width: 4),
+                Text(
+                  'Rp 42.000',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
               ],
             ),
             const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('TUNAI', style: TextStyle(fontSize: 12)),
+                Expanded(
+                  child: Text(
+                    'TUNAI',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+                SizedBox(width: 4),
                 Text('Rp 50.000', style: TextStyle(fontSize: 12)),
               ],
             ),
             const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('KEMBALI', style: TextStyle(fontSize: 12)),
+                Expanded(
+                  child: Text(
+                    'KEMBALI',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+                SizedBox(width: 4),
                 Text('Rp 8.000', style: TextStyle(fontSize: 12)),
               ],
             ),
@@ -430,9 +470,16 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
               style:
                   const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(qtyAndPrice, style: const TextStyle(fontSize: 11)),
+              Expanded(
+                child: Text(
+                  qtyAndPrice,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
+              const SizedBox(width: 4),
               Text(total, style: const TextStyle(fontSize: 11)),
             ],
           )

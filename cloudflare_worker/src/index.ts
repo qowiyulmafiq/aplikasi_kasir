@@ -20,6 +20,8 @@ interface BarangInput {
   createdAt?: string;
   updatedAt: string;
   deletedAt?: string | null;
+  stockDelta?: number;
+  stockDeltaId?: string | null;
 }
 
 interface DetailTransaksiInput {
@@ -52,6 +54,7 @@ interface TransaksiInput {
 interface PushPayload {
   storeId?: string;
   kategori?: KategoriInput[];
+  deletedKategoriSyncIds?: string[];
   barang?: BarangInput[];
   deletedBarangSyncIds?: string[];
   transaksi?: TransaksiInput[];
@@ -60,6 +63,8 @@ interface PushPayload {
 const MAX_BATCH_ITEMS = 500;
 const MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
 const MAX_STATEMENTS = 1000;
+const DEFAULT_PULL_LIMIT = 200;
+const MAX_PULL_LIMIT = 500;
 const STORE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 
 export default {
@@ -193,6 +198,9 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
   }
 
   const kategoriList = Array.isArray(payload.kategori) ? payload.kategori : [];
+  const deletedKategoriIds = Array.isArray(payload.deletedKategoriSyncIds)
+    ? payload.deletedKategoriSyncIds
+    : [];
   const barangList = Array.isArray(payload.barang) ? payload.barang : [];
   const deletedBarangIds = Array.isArray(payload.deletedBarangSyncIds)
     ? payload.deletedBarangSyncIds
@@ -201,6 +209,7 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
 
   const totalItems =
     kategoriList.length +
+    deletedKategoriIds.length +
     barangList.length +
     deletedBarangIds.length +
     transaksiList.length;
@@ -216,9 +225,11 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
   const statements: D1PreparedStatement[] = [];
 
   const ackKategori: string[] = [];
+  const ackDeletedKategori: string[] = [];
   const ackBarang: string[] = [];
   const ackDeletedBarang: string[] = [];
   const ackTransaksi: string[] = [];
+  const appliedStockDeltas: Record<string, string> = {};
 
   for (const k of kategoriList) {
     if (!isNonEmptyString(k?.syncId, 64) || !isNonEmptyString(k?.nama, 100)) {
@@ -228,18 +239,46 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
     statements.push(
       db
         .prepare(
-          `INSERT INTO kategori (sync_id, store_id, nama, updated_at, deleted_at)
-           VALUES (?, ?, ?, ?, ?)
+          `INSERT INTO kategori (sync_id, store_id, nama, updated_at, synced_at, deleted_at)
+           VALUES (?, ?, ?, ?, ?, ?)
            ON CONFLICT(sync_id) DO UPDATE SET
              nama = excluded.nama,
              updated_at = excluded.updated_at,
+             synced_at = excluded.synced_at,
              deleted_at = excluded.deleted_at
            WHERE kategori.store_id = excluded.store_id
              AND excluded.updated_at >= kategori.updated_at`,
         )
-        .bind(k.syncId.trim(), storeId, k.nama.trim(), updatedAt, k.deletedAt ?? null),
+        .bind(
+          k.syncId.trim(),
+          storeId,
+          k.nama.trim(),
+          updatedAt,
+          serverTime,
+          k.deletedAt ?? null,
+        ),
     );
     ackKategori.push(k.syncId.trim());
+  }
+
+  for (const rawId of deletedKategoriIds) {
+    if (!isNonEmptyString(rawId, 64)) {
+      return jsonResponse(
+        { ok: false, error: 'deletedKategoriSyncIds tidak valid.' },
+        400,
+      );
+    }
+    const syncId = rawId.trim();
+    statements.push(
+      db
+        .prepare(
+          `UPDATE kategori
+           SET deleted_at = COALESCE(deleted_at, ?), updated_at = ?, synced_at = ?
+           WHERE sync_id = ? AND store_id = ? AND LOWER(TRIM(nama)) != 'umum'`,
+        )
+        .bind(serverTime, serverTime, serverTime, syncId, storeId),
+    );
+    ackDeletedKategori.push(syncId);
   }
 
   for (const b of barangList) {
@@ -253,46 +292,108 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
     ) {
       return jsonResponse({ ok: false, error: 'Data barang tidak valid.' }, 400);
     }
+    const syncId = b.syncId.trim();
     const createdAt = isNonEmptyString(b.createdAt, 64) ? b.createdAt : serverTime;
     const updatedAt = isNonEmptyString(b.updatedAt, 64) ? b.updatedAt : serverTime;
     const stokMinimal = isFiniteInt(b.stokMinimal) ? b.stokMinimal : 5;
     const kelolaStok = b.kelolaStok === false ? 0 : 1;
+    const hasStockDelta =
+      isFiniteInt(b.stockDelta) &&
+      b.stockDelta !== 0 &&
+      isNonEmptyString(b.stockDeltaId, 64);
 
-    statements.push(
-      db
-        .prepare(
-          `INSERT INTO barang (
-             sync_id, store_id, nama, kategori, harga, stok, stok_minimal,
-             kelola_stok, created_at, updated_at, deleted_at
-           )
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(sync_id) DO UPDATE SET
-             nama = excluded.nama,
-             kategori = excluded.kategori,
-             harga = excluded.harga,
-             stok = excluded.stok,
-             stok_minimal = excluded.stok_minimal,
-             kelola_stok = excluded.kelola_stok,
-             updated_at = excluded.updated_at,
-             deleted_at = excluded.deleted_at
-           WHERE barang.store_id = excluded.store_id
-             AND excluded.updated_at >= barang.updated_at`,
-        )
-        .bind(
-          b.syncId.trim(),
-          storeId,
-          b.nama.trim(),
-          b.kategori.trim(),
-          b.harga,
-          b.stok,
-          stokMinimal,
-          kelolaStok,
-          createdAt,
-          updatedAt,
-          b.deletedAt ?? null,
-        ),
-    );
-    ackBarang.push(b.syncId.trim());
+    if (hasStockDelta) {
+      const deltaId = b.stockDeltaId!.trim();
+      const deltaVal = b.stockDelta!;
+      // Terapkan delta stok secara idempoten (aman terhadap retry & penjualan offline bersamaan).
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO barang (
+               sync_id, store_id, nama, kategori, harga, stok, stok_minimal,
+               kelola_stok, created_at, updated_at, synced_at, deleted_at
+             )
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(sync_id) DO UPDATE SET
+               nama = CASE WHEN excluded.updated_at >= barang.updated_at THEN excluded.nama ELSE barang.nama END,
+               kategori = CASE WHEN excluded.updated_at >= barang.updated_at THEN excluded.kategori ELSE barang.kategori END,
+               harga = CASE WHEN excluded.updated_at >= barang.updated_at THEN excluded.harga ELSE barang.harga END,
+               stok_minimal = CASE WHEN excluded.updated_at >= barang.updated_at THEN excluded.stok_minimal ELSE barang.stok_minimal END,
+               kelola_stok = CASE WHEN excluded.updated_at >= barang.updated_at THEN excluded.kelola_stok ELSE barang.kelola_stok END,
+               deleted_at = CASE WHEN excluded.updated_at >= barang.updated_at THEN excluded.deleted_at ELSE barang.deleted_at END,
+               stok = CASE
+                 WHEN EXISTS (SELECT 1 FROM applied_stock_deltas WHERE delta_id = ?) THEN barang.stok
+                 ELSE barang.stok + ?
+               END,
+               updated_at = MAX(barang.updated_at, excluded.updated_at),
+               synced_at = excluded.synced_at
+             WHERE barang.store_id = excluded.store_id`,
+          )
+          .bind(
+            syncId,
+            storeId,
+            b.nama.trim(),
+            b.kategori.trim(),
+            b.harga,
+            b.stok,
+            stokMinimal,
+            kelolaStok,
+            createdAt,
+            updatedAt,
+            serverTime,
+            b.deletedAt ?? null,
+            deltaId,
+            deltaVal,
+          ),
+      );
+      statements.push(
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO applied_stock_deltas (delta_id, store_id, barang_sync_id, applied_at)
+             VALUES (?, ?, ?, ?)`,
+          )
+          .bind(deltaId, storeId, syncId, serverTime),
+      );
+      appliedStockDeltas[syncId] = deltaId;
+    } else {
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO barang (
+               sync_id, store_id, nama, kategori, harga, stok, stok_minimal,
+               kelola_stok, created_at, updated_at, synced_at, deleted_at
+             )
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(sync_id) DO UPDATE SET
+               nama = excluded.nama,
+               kategori = excluded.kategori,
+               harga = excluded.harga,
+               stok = excluded.stok,
+               stok_minimal = excluded.stok_minimal,
+               kelola_stok = excluded.kelola_stok,
+               updated_at = excluded.updated_at,
+               synced_at = excluded.synced_at,
+               deleted_at = excluded.deleted_at
+             WHERE barang.store_id = excluded.store_id
+               AND excluded.updated_at >= barang.updated_at`,
+          )
+          .bind(
+            syncId,
+            storeId,
+            b.nama.trim(),
+            b.kategori.trim(),
+            b.harga,
+            b.stok,
+            stokMinimal,
+            kelolaStok,
+            createdAt,
+            updatedAt,
+            serverTime,
+            b.deletedAt ?? null,
+          ),
+      );
+    }
+    ackBarang.push(syncId);
   }
 
   for (const rawId of deletedBarangIds) {
@@ -307,10 +408,10 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
       db
         .prepare(
           `UPDATE barang
-           SET deleted_at = COALESCE(deleted_at, ?), updated_at = ?
+           SET deleted_at = COALESCE(deleted_at, ?), updated_at = ?, synced_at = ?
            WHERE sync_id = ? AND store_id = ?`,
         )
-        .bind(serverTime, serverTime, syncId, storeId),
+        .bind(serverTime, serverTime, serverTime, syncId, storeId),
     );
     ackDeletedBarang.push(syncId);
   }
@@ -334,16 +435,17 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
           `INSERT INTO transaksi (
              sync_id, store_id, local_id, total_harga, subtotal, pajak,
              persentase_pajak, metode_pembayaran, nominal_bayar, kembalian,
-             nama_kasir, status, tanggal_transaksi, dibatalkan_pada, updated_at
+             nama_kasir, status, tanggal_transaksi, dibatalkan_pada, updated_at, synced_at
            )
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(sync_id) DO UPDATE SET
              status = CASE
                WHEN transaksi.status = 'dibatalkan' THEN 'dibatalkan'
                ELSE excluded.status
              END,
              dibatalkan_pada = COALESCE(transaksi.dibatalkan_pada, excluded.dibatalkan_pada),
-             updated_at = MAX(transaksi.updated_at, excluded.updated_at)
+             updated_at = MAX(transaksi.updated_at, excluded.updated_at),
+             synced_at = excluded.synced_at
            WHERE transaksi.store_id = excluded.store_id`,
         )
         .bind(
@@ -364,6 +466,7 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
           t.tanggalTransaksi.trim(),
           typeof t.dibatalkanPada === 'string' ? t.dibatalkanPada.trim() : null,
           updatedAt,
+          serverTime,
         ),
     );
 
@@ -453,11 +556,30 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
     serverTime,
     ack: {
       kategoriSyncIds: ackKategori,
+      deletedKategoriSyncIds: ackDeletedKategori,
       barangSyncIds: ackBarang,
       deletedBarangSyncIds: ackDeletedBarang,
       transaksiSyncIds: ackTransaksi,
+      appliedStockDeltas,
     },
   });
+}
+
+function parsePullLimit(raw: string | null): number {
+  if (!raw) return DEFAULT_PULL_LIMIT;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_PULL_LIMIT;
+  return Math.min(parsed, MAX_PULL_LIMIT);
+}
+
+function parsePullCursor(raw: string | null): { syncedAt: string; syncId: string } | null {
+  if (!raw) return null;
+  const idx = raw.indexOf('|');
+  if (idx <= 0 || idx >= raw.length - 1) return null;
+  const syncedAt = raw.slice(0, idx).trim();
+  const syncId = raw.slice(idx + 1).trim();
+  if (!syncedAt || !syncId) return null;
+  return { syncedAt, syncId };
 }
 
 async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
@@ -468,76 +590,134 @@ async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
 
   const sinceRaw = url.searchParams.get('since')?.trim() ?? '';
   const hasSince = sinceRaw.length > 0;
+  const limit = parsePullLimit(url.searchParams.get('limit'));
+  const cursor = parsePullCursor(url.searchParams.get('cursor'));
   const db = env.kasir_kulo_db;
   const serverTime = new Date().toISOString();
 
-  const kategoriResult = hasSince
-    ? await db
-        .prepare(
-          `SELECT sync_id, nama, updated_at, deleted_at
-           FROM kategori
-           WHERE store_id = ? AND updated_at >= ?
-           ORDER BY updated_at ASC`,
-        )
-        .bind(storeId, sinceRaw)
-        .all()
-    : await db
-        .prepare(
-          `SELECT sync_id, nama, updated_at, deleted_at
-           FROM kategori
-           WHERE store_id = ?
-           ORDER BY updated_at ASC`,
-        )
-        .bind(storeId)
-        .all();
+  // Master data (kategori & barang) hanya dikirim di halaman pertama (cursor == null).
+  let kategoriRows: Record<string, unknown>[] = [];
+  let barangRows: Record<string, unknown>[] = [];
 
-  const barangResult = hasSince
-    ? await db
-        .prepare(
-          `SELECT sync_id, nama, kategori, harga, stok, stok_minimal,
-                  kelola_stok, created_at, updated_at, deleted_at
-           FROM barang
-           WHERE store_id = ? AND updated_at >= ?
-           ORDER BY updated_at ASC`,
-        )
-        .bind(storeId, sinceRaw)
-        .all()
-    : await db
-        .prepare(
-          `SELECT sync_id, nama, kategori, harga, stok, stok_minimal,
-                  kelola_stok, created_at, updated_at, deleted_at
-           FROM barang
-           WHERE store_id = ?
-           ORDER BY updated_at ASC`,
-        )
-        .bind(storeId)
-        .all();
+  if (!cursor) {
+    const kategoriResult = hasSince
+      ? await db
+          .prepare(
+            `SELECT sync_id, nama, updated_at, deleted_at
+             FROM kategori
+             WHERE store_id = ? AND COALESCE(NULLIF(synced_at, ''), updated_at) >= ?
+             ORDER BY COALESCE(NULLIF(synced_at, ''), updated_at) ASC`,
+          )
+          .bind(storeId, sinceRaw)
+          .all()
+      : await db
+          .prepare(
+            `SELECT sync_id, nama, updated_at, deleted_at
+             FROM kategori
+             WHERE store_id = ?
+             ORDER BY COALESCE(NULLIF(synced_at, ''), updated_at) ASC`,
+          )
+          .bind(storeId)
+          .all();
+    kategoriRows = (kategoriResult.results ?? []) as Record<string, unknown>[];
 
-  const transaksiResult = hasSince
-    ? await db
-        .prepare(
-          `SELECT sync_id, local_id, total_harga, subtotal, pajak,
-                  persentase_pajak, metode_pembayaran, nominal_bayar, kembalian,
-                  nama_kasir, status, tanggal_transaksi, dibatalkan_pada, updated_at
-           FROM transaksi
-           WHERE store_id = ? AND updated_at >= ?
-           ORDER BY tanggal_transaksi ASC`,
-        )
-        .bind(storeId, sinceRaw)
-        .all()
-    : await db
-        .prepare(
-          `SELECT sync_id, local_id, total_harga, subtotal, pajak,
-                  persentase_pajak, metode_pembayaran, nominal_bayar, kembalian,
-                  nama_kasir, status, tanggal_transaksi, dibatalkan_pada, updated_at
-           FROM transaksi
-           WHERE store_id = ?
-           ORDER BY tanggal_transaksi ASC`,
-        )
-        .bind(storeId)
-        .all();
+    const barangResult = hasSince
+      ? await db
+          .prepare(
+            `SELECT sync_id, nama, kategori, harga, stok, stok_minimal,
+                    kelola_stok, created_at, updated_at, deleted_at
+             FROM barang
+             WHERE store_id = ? AND COALESCE(NULLIF(synced_at, ''), updated_at) >= ?
+             ORDER BY COALESCE(NULLIF(synced_at, ''), updated_at) ASC`,
+          )
+          .bind(storeId, sinceRaw)
+          .all()
+      : await db
+          .prepare(
+            `SELECT sync_id, nama, kategori, harga, stok, stok_minimal,
+                    kelola_stok, created_at, updated_at, deleted_at
+             FROM barang
+             WHERE store_id = ?
+             ORDER BY COALESCE(NULLIF(synced_at, ''), updated_at) ASC`,
+          )
+          .bind(storeId)
+          .all();
+    barangRows = (barangResult.results ?? []) as Record<string, unknown>[];
+  }
 
-  const transaksiRows = transaksiResult.results ?? [];
+  // Transaksi dipaginasi menggunakan keyset cursor (effective_synced_at, sync_id).
+  const fetchLimit = limit + 1;
+  const trxQuery = cursor
+    ? hasSince
+      ? db
+          .prepare(
+            `SELECT sync_id, local_id, total_harga, subtotal, pajak,
+                    persentase_pajak, metode_pembayaran, nominal_bayar, kembalian,
+                    nama_kasir, status, tanggal_transaksi, dibatalkan_pada, updated_at,
+                    COALESCE(NULLIF(synced_at, ''), updated_at) AS eff_synced_at
+             FROM transaksi
+             WHERE store_id = ?
+               AND COALESCE(NULLIF(synced_at, ''), updated_at) >= ?
+               AND (
+                 COALESCE(NULLIF(synced_at, ''), updated_at) > ?
+                 OR (COALESCE(NULLIF(synced_at, ''), updated_at) = ? AND sync_id > ?)
+               )
+             ORDER BY eff_synced_at ASC, sync_id ASC
+             LIMIT ?`,
+          )
+          .bind(storeId, sinceRaw, cursor.syncedAt, cursor.syncedAt, cursor.syncId, fetchLimit)
+      : db
+          .prepare(
+            `SELECT sync_id, local_id, total_harga, subtotal, pajak,
+                    persentase_pajak, metode_pembayaran, nominal_bayar, kembalian,
+                    nama_kasir, status, tanggal_transaksi, dibatalkan_pada, updated_at,
+                    COALESCE(NULLIF(synced_at, ''), updated_at) AS eff_synced_at
+             FROM transaksi
+             WHERE store_id = ?
+               AND (
+                 COALESCE(NULLIF(synced_at, ''), updated_at) > ?
+                 OR (COALESCE(NULLIF(synced_at, ''), updated_at) = ? AND sync_id > ?)
+               )
+             ORDER BY eff_synced_at ASC, sync_id ASC
+             LIMIT ?`,
+          )
+          .bind(storeId, cursor.syncedAt, cursor.syncedAt, cursor.syncId, fetchLimit)
+    : hasSince
+      ? db
+          .prepare(
+            `SELECT sync_id, local_id, total_harga, subtotal, pajak,
+                    persentase_pajak, metode_pembayaran, nominal_bayar, kembalian,
+                    nama_kasir, status, tanggal_transaksi, dibatalkan_pada, updated_at,
+                    COALESCE(NULLIF(synced_at, ''), updated_at) AS eff_synced_at
+             FROM transaksi
+             WHERE store_id = ? AND COALESCE(NULLIF(synced_at, ''), updated_at) >= ?
+             ORDER BY eff_synced_at ASC, sync_id ASC
+             LIMIT ?`,
+          )
+          .bind(storeId, sinceRaw, fetchLimit)
+      : db
+          .prepare(
+            `SELECT sync_id, local_id, total_harga, subtotal, pajak,
+                    persentase_pajak, metode_pembayaran, nominal_bayar, kembalian,
+                    nama_kasir, status, tanggal_transaksi, dibatalkan_pada, updated_at,
+                    COALESCE(NULLIF(synced_at, ''), updated_at) AS eff_synced_at
+             FROM transaksi
+             WHERE store_id = ?
+             ORDER BY eff_synced_at ASC, sync_id ASC
+             LIMIT ?`,
+          )
+          .bind(storeId, fetchLimit);
+
+  const transaksiResult = await trxQuery.all();
+  const rawTransaksiRows = (transaksiResult.results ?? []) as Record<string, unknown>[];
+  const hasMore = rawTransaksiRows.length > limit;
+  const transaksiRows = hasMore ? rawTransaksiRows.slice(0, limit) : rawTransaksiRows;
+  const lastRow = transaksiRows.length > 0 ? transaksiRows[transaksiRows.length - 1] : null;
+  const nextCursor =
+    hasMore && lastRow
+      ? `${String(lastRow.eff_synced_at ?? '')}|${String(lastRow.sync_id ?? '')}`
+      : null;
+
   const detailsByTrx = new Map<string, Record<string, unknown>[]>();
 
   // Chunk query detail per 80 ID agar selalu di bawah batas bind parameter D1.
@@ -577,13 +757,15 @@ async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
   return jsonResponse({
     ok: true,
     serverTime,
-    kategori: (kategoriResult.results ?? []).map((r) => ({
+    hasMore,
+    nextCursor,
+    kategori: kategoriRows.map((r) => ({
       syncId: r.sync_id,
       nama: r.nama,
       updatedAt: r.updated_at,
       deletedAt: r.deleted_at ?? null,
     })),
-    barang: (barangResult.results ?? []).map((r) => ({
+    barang: barangRows.map((r) => ({
       syncId: r.sync_id,
       nama: r.nama,
       kategori: r.kategori,

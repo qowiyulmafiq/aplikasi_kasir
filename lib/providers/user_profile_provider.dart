@@ -65,18 +65,18 @@ class UserProfileNotifier extends _$UserProfileNotifier {
       namaShift: namaShift,
       avatarPath: avatarPath,
     );
-    _saveToPrefs();
+    _saveToPrefs(state);
   }
 
-  void _saveToPrefs() {
-    if (_prefs == null) return;
-    _prefs!.setString('profile_namaKasir', state.namaKasir);
-    _prefs!.setString('profile_peran', state.peran);
-    _prefs!.setString('profile_namaShift', state.namaShift);
-    if (state.avatarPath != null) {
-      _prefs!.setString('profile_avatarPath', state.avatarPath!);
+  Future<void> _saveToPrefs(UserProfile snapshot) async {
+    final prefs = _prefs ??= await SharedPreferences.getInstance();
+    await prefs.setString('profile_namaKasir', snapshot.namaKasir);
+    await prefs.setString('profile_peran', snapshot.peran);
+    await prefs.setString('profile_namaShift', snapshot.namaShift);
+    if (snapshot.avatarPath != null) {
+      await prefs.setString('profile_avatarPath', snapshot.avatarPath!);
     } else {
-      _prefs!.remove('profile_avatarPath');
+      await prefs.remove('profile_avatarPath');
     }
   }
 }

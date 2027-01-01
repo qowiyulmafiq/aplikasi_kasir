@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../data/database/app_database.dart';
 import '../../../providers/cart_provider.dart';
 import '../../../providers/operational_settings_provider.dart';
 import '../../../providers/user_profile_provider.dart';
+import '../../../utils/cart_helpers.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/dialog_helper.dart';
 import '../../../widgets/custom_text_field.dart';
@@ -104,6 +106,8 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
   final GlobalKey _bayarFieldKey = GlobalKey();
 
   MetodePembayaran _metodePembayaran = MetodePembayaran.tunai;
+  bool _isSubmitting = false;
+  String? _checkoutError;
 
   @override
   void initState() {
@@ -188,6 +192,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       context: context,
       opSettings: opSettings,
       cartNotifier: cartNotifier,
+      cartIsEmpty: cart.isEmpty,
       grandTotal: grandTotal,
       subtotal: subtotal,
       taxAmount: taxAmount,
@@ -422,7 +427,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       prefixText: showPrefix ? 'Rp ' : null,
       inputFormatters: [
         FilteringTextInputFormatter.digitsOnly,
-        const _ThousandsSeparatorInputFormatter(),
+        const ThousandsSeparatorInputFormatter(),
       ],
       suffixIcon: _bayarController.text.isNotEmpty
           ? IconButton(
@@ -430,12 +435,15 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
               onPressed: () {
                 setState(() {
                   _bayarController.clear();
+                  _checkoutError = null;
                 });
               },
             )
           : null,
       onChanged: (val) {
-        setState(() {}); // Refresh kalkulasi kembalian
+        setState(() {
+          _checkoutError = null;
+        }); // Refresh kalkulasi kembalian
       },
     );
   }
@@ -713,6 +721,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                     _quantityButton(
                       icon: Icons.remove,
                       color: scheme.error,
+                      semanticLabel: 'Kurangi ${item.barang.nama}',
                       onTap: () {
                         if (item.kuantitas == 1) {
                           DialogHelper.showDeleteConfirm(
@@ -743,8 +752,9 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                     _quantityButton(
                       icon: Icons.add,
                       color: scheme.primary,
+                      semanticLabel: 'Tambah ${item.barang.nama}',
                       onTap: () {
-                        cartNotifier.addItem(item.barang);
+                        addBarangToCart(context, ref, item.barang);
                       },
                     ),
                   ],
@@ -778,14 +788,19 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
   Widget _quantityButton({
     required IconData icon,
     required Color color,
+    required String semanticLabel,
     required VoidCallback onTap,
   }) {
-    return SizedBox(
-      width: 40,
-      height: 40,
-      child: InkWell(
-        onTap: onTap,
-        child: Icon(icon, size: 18, color: color),
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: InkWell(
+          onTap: onTap,
+          child: Icon(icon, size: 20, color: color),
+        ),
       ),
     );
   }
@@ -830,7 +845,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                 key: const ValueKey('checkoutPaymentScroll'),
                 padding: EdgeInsets.fromLTRB(
                   dense ? _kDenseHorizontalInset : _kHorizontalInset,
-                  dense ? 6 : (compact ? 8 : 12),
+                  dense ? 4 : (compact ? 6 : 8),
                   dense ? _kDenseHorizontalInset : _kHorizontalInset,
                   dense ? 4 : (compact ? 6 : 8),
                 ),
@@ -848,7 +863,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             Padding(
               padding: EdgeInsets.fromLTRB(
                 dense ? _kDenseHorizontalInset : _kHorizontalInset,
-                dense ? 4 : (compact ? 6 : 8),
+                dense ? 4 : 6,
                 dense ? _kDenseHorizontalInset : _kHorizontalInset,
                 dense ? 6 : (compact ? 8 : 16),
               ),
@@ -923,9 +938,9 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       key: const ValueKey('pinnedTotal'),
       padding: EdgeInsets.fromLTRB(
         _kHorizontalInset,
-        compact ? 8 : 12,
+        compact ? 6 : 8,
         _kHorizontalInset,
-        compact ? 8 : 12,
+        compact ? 6 : 8,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1006,6 +1021,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       onSelectionChanged: (Set<MetodePembayaran> newSelection) {
         setState(() {
           _metodePembayaran = newSelection.first;
+          _checkoutError = null;
           // Bersihkan input tunai jika pindah ke QRIS
           if (_metodePembayaran == MetodePembayaran.qris) {
             _bayarController.clear();
@@ -1035,13 +1051,13 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             width: double.infinity,
             child: paymentToggle,
           ),
-        SizedBox(height: dense ? 6 : (compact ? 8 : 12)),
+        SizedBox(height: dense ? 6 : 8),
 
         // INPUT NOMINAL & KEMBALIAN (Hanya Tampil Jika Tunai)
         if (_metodePembayaran == MetodePembayaran.tunai) ...[
           _buildCashField(),
           if (showQuickAmounts) ...[
-            SizedBox(height: compact ? 8 : 12),
+            const SizedBox(height: 8),
             // Equal-width chips: never clipped, never off-screen.
             Row(
               children: [
@@ -1178,6 +1194,42 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
           ),
           const SizedBox(height: 16),
         ],
+
+        if (_checkoutError != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            key: const ValueKey('checkoutInlineError'),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: scheme.errorContainer,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: scheme.error.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.error_outline,
+                  size: 18,
+                  color: scheme.onErrorContainer,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    _checkoutError!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onErrorContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -1208,7 +1260,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
         child: InkWell(
           onTap: onTap,
           child: Container(
-            height: 32,
+            height: 44,
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
             child: FittedBox(
@@ -1238,13 +1290,16 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
-    setState(() {});
+    setState(() {
+      _checkoutError = null;
+    });
   }
 
   Widget _buildConfirmButton({
     required BuildContext context,
     required OperationalSettings opSettings,
     required Cart cartNotifier,
+    required bool cartIsEmpty,
     required int grandTotal,
     required int subtotal,
     required int taxAmount,
@@ -1252,11 +1307,13 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     required bool isKurang,
     bool dense = false,
   }) {
+    final scheme = Theme.of(context).colorScheme;
+    final disabled = cartIsEmpty || isKurang || _isSubmitting;
     return SizedBox(
       width: double.infinity,
       height: dense ? 44 : 52,
       child: FilledButton.icon(
-        onPressed: isKurang
+        onPressed: disabled
             ? null
             : () => _processCheckout(
                   opSettings: opSettings,
@@ -1271,10 +1328,19 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ),
-        icon: const Icon(Icons.point_of_sale),
-        label: const Text(
-          'Selesaikan Transaksi',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        icon: _isSubmitting
+            ? SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: scheme.onSurfaceVariant,
+                ),
+              )
+            : const Icon(Icons.point_of_sale),
+        label: Text(
+          _isSubmitting ? 'Memproses...' : 'Selesaikan Transaksi',
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
     );
@@ -1288,34 +1354,28 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     required int taxAmount,
     required int uangDibayar,
   }) async {
+    if (_isSubmitting) return;
     if (_metodePembayaran == MetodePembayaran.tunai) {
       if (_bayarController.text.isEmpty) {
-        final semantic = AppSemanticColors.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Masukkan nominal uang yang dibayar!',
-              style: TextStyle(color: semantic.onWarning),
-            ),
-            backgroundColor: semantic.warning,
-          ),
-        );
+        setState(() {
+          _checkoutError = 'Masukkan nominal uang yang dibayar terlebih dahulu.';
+        });
+        HapticFeedback.vibrate();
         return;
       }
       if (uangDibayar < grandTotal) {
-        final scheme = Theme.of(context).colorScheme;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Nominal uang kurang!',
-              style: TextStyle(color: scheme.onError),
-            ),
-            backgroundColor: scheme.error,
-          ),
-        );
+        setState(() {
+          _checkoutError = 'Nominal uang yang dibayar masih kurang.';
+        });
+        HapticFeedback.vibrate();
         return;
       }
     }
+
+    setState(() {
+      _isSubmitting = true;
+      _checkoutError = null;
+    });
 
     final nominalBayarAkhir =
         _metodePembayaran == MetodePembayaran.qris || uangDibayar == 0
@@ -1323,15 +1383,36 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
             : uangDibayar;
     final kembalianAkhir = nominalBayarAkhir - grandTotal;
 
-    final transactionId = await cartNotifier.checkout(
-      opSettings,
-      metodePembayaran: _metodePembayaran.name,
-      nominalBayar: nominalBayarAkhir,
-      kembalian: kembalianAkhir,
-      namaKasir: ref.read(userProfileNotifierProvider).namaKasir,
-    );
+    int? transactionId;
+    try {
+      transactionId = await cartNotifier.checkout(
+        opSettings,
+        metodePembayaran: _metodePembayaran.name,
+        nominalBayar: nominalBayarAkhir,
+        kembalian: kembalianAkhir,
+        namaKasir: ref.read(userProfileNotifierProvider).namaKasir,
+      );
+    } on InsufficientStockException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _checkoutError = e.message;
+      });
+      return;
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _checkoutError = 'Gagal menyimpan transaksi: $e';
+      });
+      return;
+    }
 
-    if (!mounted || transactionId == null) return;
+    if (!mounted) return;
+    if (transactionId == null) {
+      setState(() => _isSubmitting = false);
+      return;
+    }
     HapticFeedback.mediumImpact();
     Navigator.pop(context);
 
@@ -1349,34 +1430,6 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       nominalBayar: nominalBayarAkhir,
       kembalian: kembalianAkhir,
       autoPrint: opSettings.autoPrintReceipt,
-    );
-  }
-}
-
-/// Digits-only cash input formatter that inserts Indonesian thousand
-/// separators (e.g. `250000` -> `250.000`) while typing.
-class _ThousandsSeparatorInputFormatter extends TextInputFormatter {
-  const _ThousandsSeparatorInputFormatter();
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) {
-      return const TextEditingValue();
-    }
-    // Drop leading zeros (but keep a single zero).
-    final normalized = digits.replaceFirst(RegExp(r'^0+(?=\d)'), '');
-    final value = int.tryParse(normalized);
-    if (value == null) {
-      return oldValue;
-    }
-    final text = CurrencyFormatter.formatRupiah(value, withSymbol: false);
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
     );
   }
 }

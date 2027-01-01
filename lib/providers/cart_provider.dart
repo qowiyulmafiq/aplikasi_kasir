@@ -1,8 +1,8 @@
+import 'package:drift/drift.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../data/database/app_database.dart';
 import 'database_provider.dart';
 import 'operational_settings_provider.dart';
-import 'package:drift/drift.dart';
 
 part 'cart_provider.g.dart';
 
@@ -17,9 +17,9 @@ class CartItem {
   int get subtotal => barang.harga * kuantitas;
 
   // Fungsi pembantu untuk memanipulasi data yang immutable
-  CartItem copyWith({int? kuantitas}) {
+  CartItem copyWith({BarangData? barang, int? kuantitas}) {
     return CartItem(
-      barang: barang,
+      barang: barang ?? this.barang,
       kuantitas: kuantitas ?? this.kuantitas,
     );
   }
@@ -30,6 +30,27 @@ class Cart extends _$Cart {
   @override
   List<CartItem> build() {
     return []; // Keranjang selalu kosong saat pertama kali dibuka
+  }
+
+  /// Memperbarui snapshot [BarangData] di keranjang dengan data terbaru dari
+  /// inventaris tanpa menghapus item sintetis (agar aman untuk unit/widget test).
+  void syncWithInventory(List<BarangData> latestInventory) {
+    if (state.isEmpty || latestInventory.isEmpty) return;
+    final byId = <int, BarangData>{
+      for (final b in latestInventory) b.id: b,
+    };
+    var changed = false;
+    final updated = state.map((item) {
+      final fresh = byId[item.barang.id];
+      if (fresh != null && fresh != item.barang) {
+        changed = true;
+        return item.copyWith(barang: fresh);
+      }
+      return item;
+    }).toList();
+    if (changed) {
+      state = updated;
+    }
   }
 
   // Mendapatkan subtotal (sebelum pajak)
@@ -61,11 +82,13 @@ class Cart extends _$Cart {
         state.indexWhere((item) => item.barang.id == barang.id);
 
     if (existingIndex >= 0) {
-      // Jika sudah ada, tambahkan kuantitasnya +1
+      // Jika sudah ada, tambahkan kuantitasnya +1 dan segarkan data barangnya
       final newState = [...state];
       final existingItem = newState[existingIndex];
-      newState[existingIndex] =
-          existingItem.copyWith(kuantitas: existingItem.kuantitas + 1);
+      newState[existingIndex] = existingItem.copyWith(
+        barang: barang,
+        kuantitas: existingItem.kuantitas + 1,
+      );
       state = newState;
     } else {
       // Jika belum ada, masukkan sebagai item baru
@@ -141,6 +164,9 @@ class Cart extends _$Cart {
       nominalBayar: nominalBayar,
       kembalian: kembalian,
       namaKasir: namaKasir,
+      kurangiStok: settings.enableStockManagement,
+      cekStokTersedia:
+          settings.enableStockManagement && !settings.allowZeroStockSales,
     );
 
     // Kosongkan keranjang setelah transaksi berhasil disimpan
