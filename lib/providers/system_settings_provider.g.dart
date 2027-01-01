@@ -7,7 +7,7 @@ part of 'system_settings_provider.dart';
 // **************************************************************************
 
 String _$systemSettingsNotifierHash() =>
-    r'6d60e4c73853d91ac17a5321a309433d6cbf1345';
+    r'073811e705e3df8045deaa048b08305d01a6daff';
 
 /// See also [SystemSettingsNotifier].
 @ProviderFor(SystemSettingsNotifier)

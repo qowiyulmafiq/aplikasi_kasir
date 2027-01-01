@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kasir-kulo-sync",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-30",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "kasir_kulo_db",
+      "database_name": "kasir-kulo-db",
+      "database_id": "<GANTI_DENGAN_DATABASE_ID_D1_ANDA>"
+    }
+  ]
+}

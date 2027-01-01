@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/layout/cashier_breakpoints.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/cloudflare_sync_provider.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/system_settings_provider.dart';
 import '../../services/database_backup_service.dart';
 import '../../utils/date_formatter.dart';
+import '../../widgets/cloudflare_sync_dialog.dart';
 import '../../widgets/google_sheets_sync_dialog.dart';
 import '../../widgets/section_header.dart';
 
@@ -18,6 +20,7 @@ class SystemSettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(systemSettingsNotifierProvider);
     final notifier = ref.read(systemSettingsNotifierProvider.notifier);
+    final cfSync = ref.watch(cloudflareSyncProvider);
 
     final semantic = AppSemanticColors.of(context);
     return Scaffold(
@@ -186,6 +189,31 @@ class SystemSettingsScreen extends ConsumerWidget {
             margin: const EdgeInsets.only(bottom: 24),
             child: Column(
               children: [
+                ListTile(
+                  key: const ValueKey('systemCloudflareSyncTile'),
+                  leading: CircleAvatar(
+                    backgroundColor: cfSync.isConfigured
+                        ? semantic.successContainer
+                        : Theme.of(context).colorScheme.primaryContainer,
+                    child: Icon(
+                      Icons.cloud_sync_outlined,
+                      color: cfSync.isConfigured
+                          ? semantic.onSuccessContainer
+                          : Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
+                  ),
+                  title: const Text('Sinkronisasi Cloudflare D1'),
+                  subtitle: Text(
+                    cfSync.isConfigured
+                        ? (cfSync.lastSyncTime != null
+                            ? 'Terhubung · Terakhir: ${cfSync.lastSyncTime}'
+                            : 'Terhubung · Belum pernah sinkronisasi')
+                        : 'Sinkronkan barang, kategori & transaksi ke cloud',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => CloudflareSyncDialog.show(context),
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: CircleAvatar(
                     backgroundColor: semantic.successContainer,

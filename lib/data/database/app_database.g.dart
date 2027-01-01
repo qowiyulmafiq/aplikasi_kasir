@@ -93,6 +93,11 @@ class $BarangTable extends Barang with TableInfo<$BarangTable, BarangData> {
       type: DriftSqlType.dateTime,
       requiredDuringInsert: false,
       defaultValue: currentDateAndTime);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -105,7 +110,8 @@ class $BarangTable extends Barang with TableInfo<$BarangTable, BarangData> {
         kelolaStok,
         isSynced,
         createdAt,
-        updatedAt
+        updatedAt,
+        syncId
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -172,6 +178,10 @@ class $BarangTable extends Barang with TableInfo<$BarangTable, BarangData> {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
     return context;
   }
 
@@ -203,6 +213,8 @@ class $BarangTable extends Barang with TableInfo<$BarangTable, BarangData> {
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id']),
     );
   }
 
@@ -224,6 +236,7 @@ class BarangData extends DataClass implements Insertable<BarangData> {
   final bool isSynced;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final String? syncId;
   const BarangData(
       {required this.id,
       required this.nama,
@@ -235,7 +248,8 @@ class BarangData extends DataClass implements Insertable<BarangData> {
       required this.kelolaStok,
       required this.isSynced,
       required this.createdAt,
-      required this.updatedAt});
+      required this.updatedAt,
+      this.syncId});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -252,6 +266,9 @@ class BarangData extends DataClass implements Insertable<BarangData> {
     map['is_synced'] = Variable<bool>(isSynced);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || syncId != null) {
+      map['sync_id'] = Variable<String>(syncId);
+    }
     return map;
   }
 
@@ -270,6 +287,8 @@ class BarangData extends DataClass implements Insertable<BarangData> {
       isSynced: Value(isSynced),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      syncId:
+          syncId == null && nullToAbsent ? const Value.absent() : Value(syncId),
     );
   }
 
@@ -288,6 +307,7 @@ class BarangData extends DataClass implements Insertable<BarangData> {
       isSynced: serializer.fromJson<bool>(json['isSynced']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      syncId: serializer.fromJson<String?>(json['syncId']),
     );
   }
   @override
@@ -305,6 +325,7 @@ class BarangData extends DataClass implements Insertable<BarangData> {
       'isSynced': serializer.toJson<bool>(isSynced),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'syncId': serializer.toJson<String?>(syncId),
     };
   }
 
@@ -319,7 +340,8 @@ class BarangData extends DataClass implements Insertable<BarangData> {
           bool? kelolaStok,
           bool? isSynced,
           DateTime? createdAt,
-          DateTime? updatedAt}) =>
+          DateTime? updatedAt,
+          Value<String?> syncId = const Value.absent()}) =>
       BarangData(
         id: id ?? this.id,
         nama: nama ?? this.nama,
@@ -332,6 +354,7 @@ class BarangData extends DataClass implements Insertable<BarangData> {
         isSynced: isSynced ?? this.isSynced,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
+        syncId: syncId.present ? syncId.value : this.syncId,
       );
   BarangData copyWithCompanion(BarangCompanion data) {
     return BarangData(
@@ -349,6 +372,7 @@ class BarangData extends DataClass implements Insertable<BarangData> {
       isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
     );
   }
 
@@ -365,14 +389,15 @@ class BarangData extends DataClass implements Insertable<BarangData> {
           ..write('kelolaStok: $kelolaStok, ')
           ..write('isSynced: $isSynced, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('syncId: $syncId')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode => Object.hash(id, nama, kategori, harga, gambarPath, stok,
-      stokMinimal, kelolaStok, isSynced, createdAt, updatedAt);
+      stokMinimal, kelolaStok, isSynced, createdAt, updatedAt, syncId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -387,7 +412,8 @@ class BarangData extends DataClass implements Insertable<BarangData> {
           other.kelolaStok == this.kelolaStok &&
           other.isSynced == this.isSynced &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.syncId == this.syncId);
 }
 
 class BarangCompanion extends UpdateCompanion<BarangData> {
@@ -402,6 +428,7 @@ class BarangCompanion extends UpdateCompanion<BarangData> {
   final Value<bool> isSynced;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
+  final Value<String?> syncId;
   const BarangCompanion({
     this.id = const Value.absent(),
     this.nama = const Value.absent(),
@@ -414,6 +441,7 @@ class BarangCompanion extends UpdateCompanion<BarangData> {
     this.isSynced = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
   });
   BarangCompanion.insert({
     this.id = const Value.absent(),
@@ -427,6 +455,7 @@ class BarangCompanion extends UpdateCompanion<BarangData> {
     this.isSynced = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
   })  : nama = Value(nama),
         kategori = Value(kategori),
         harga = Value(harga);
@@ -442,6 +471,7 @@ class BarangCompanion extends UpdateCompanion<BarangData> {
     Expression<bool>? isSynced,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
+    Expression<String>? syncId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -455,6 +485,7 @@ class BarangCompanion extends UpdateCompanion<BarangData> {
       if (isSynced != null) 'is_synced': isSynced,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (syncId != null) 'sync_id': syncId,
     });
   }
 
@@ -469,7 +500,8 @@ class BarangCompanion extends UpdateCompanion<BarangData> {
       Value<bool>? kelolaStok,
       Value<bool>? isSynced,
       Value<DateTime>? createdAt,
-      Value<DateTime>? updatedAt}) {
+      Value<DateTime>? updatedAt,
+      Value<String?>? syncId}) {
     return BarangCompanion(
       id: id ?? this.id,
       nama: nama ?? this.nama,
@@ -482,6 +514,7 @@ class BarangCompanion extends UpdateCompanion<BarangData> {
       isSynced: isSynced ?? this.isSynced,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      syncId: syncId ?? this.syncId,
     );
   }
 
@@ -521,6 +554,9 @@ class BarangCompanion extends UpdateCompanion<BarangData> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
     return map;
   }
 
@@ -537,7 +573,8 @@ class BarangCompanion extends UpdateCompanion<BarangData> {
           ..write('kelolaStok: $kelolaStok, ')
           ..write('isSynced: $isSynced, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('syncId: $syncId')
           ..write(')'))
         .toString();
   }
@@ -636,6 +673,17 @@ class $TransaksiTable extends Transaksi
   late final GeneratedColumn<DateTime> dibatalkanPada =
       GeneratedColumn<DateTime>('dibatalkan_pada', aliasedName, true,
           type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -650,7 +698,9 @@ class $TransaksiTable extends Transaksi
         kembalian,
         namaKasir,
         status,
-        dibatalkanPada
+        dibatalkanPada,
+        syncId,
+        updatedAt
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -727,6 +777,14 @@ class $TransaksiTable extends Transaksi
           dibatalkanPada.isAcceptableOrUnknown(
               data['dibatalkan_pada']!, _dibatalkanPadaMeta));
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
     return context;
   }
 
@@ -762,6 +820,10 @@ class $TransaksiTable extends Transaksi
           .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
       dibatalkanPada: attachedDatabase.typeMapping.read(
           DriftSqlType.dateTime, data['${effectivePrefix}dibatalkan_pada']),
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id']),
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at']),
     );
   }
 
@@ -785,6 +847,8 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
   final String? namaKasir;
   final String status;
   final DateTime? dibatalkanPada;
+  final String? syncId;
+  final DateTime? updatedAt;
   const TransaksiData(
       {required this.id,
       required this.totalHarga,
@@ -798,7 +862,9 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
       this.kembalian,
       this.namaKasir,
       required this.status,
-      this.dibatalkanPada});
+      this.dibatalkanPada,
+      this.syncId,
+      this.updatedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -830,6 +896,12 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
     map['status'] = Variable<String>(status);
     if (!nullToAbsent || dibatalkanPada != null) {
       map['dibatalkan_pada'] = Variable<DateTime>(dibatalkanPada);
+    }
+    if (!nullToAbsent || syncId != null) {
+      map['sync_id'] = Variable<String>(syncId);
+    }
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<DateTime>(updatedAt);
     }
     return map;
   }
@@ -864,6 +936,11 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
       dibatalkanPada: dibatalkanPada == null && nullToAbsent
           ? const Value.absent()
           : Value(dibatalkanPada),
+      syncId:
+          syncId == null && nullToAbsent ? const Value.absent() : Value(syncId),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
     );
   }
 
@@ -884,6 +961,8 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
       namaKasir: serializer.fromJson<String?>(json['namaKasir']),
       status: serializer.fromJson<String>(json['status']),
       dibatalkanPada: serializer.fromJson<DateTime?>(json['dibatalkanPada']),
+      syncId: serializer.fromJson<String?>(json['syncId']),
+      updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
     );
   }
   @override
@@ -903,6 +982,8 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
       'namaKasir': serializer.toJson<String?>(namaKasir),
       'status': serializer.toJson<String>(status),
       'dibatalkanPada': serializer.toJson<DateTime?>(dibatalkanPada),
+      'syncId': serializer.toJson<String?>(syncId),
+      'updatedAt': serializer.toJson<DateTime?>(updatedAt),
     };
   }
 
@@ -919,7 +1000,9 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
           Value<int?> kembalian = const Value.absent(),
           Value<String?> namaKasir = const Value.absent(),
           String? status,
-          Value<DateTime?> dibatalkanPada = const Value.absent()}) =>
+          Value<DateTime?> dibatalkanPada = const Value.absent(),
+          Value<String?> syncId = const Value.absent(),
+          Value<DateTime?> updatedAt = const Value.absent()}) =>
       TransaksiData(
         id: id ?? this.id,
         totalHarga: totalHarga ?? this.totalHarga,
@@ -940,6 +1023,8 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
         status: status ?? this.status,
         dibatalkanPada:
             dibatalkanPada.present ? dibatalkanPada.value : this.dibatalkanPada,
+        syncId: syncId.present ? syncId.value : this.syncId,
+        updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
       );
   TransaksiData copyWithCompanion(TransaksiCompanion data) {
     return TransaksiData(
@@ -967,6 +1052,8 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
       dibatalkanPada: data.dibatalkanPada.present
           ? data.dibatalkanPada.value
           : this.dibatalkanPada,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
 
@@ -985,7 +1072,9 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
           ..write('kembalian: $kembalian, ')
           ..write('namaKasir: $namaKasir, ')
           ..write('status: $status, ')
-          ..write('dibatalkanPada: $dibatalkanPada')
+          ..write('dibatalkanPada: $dibatalkanPada, ')
+          ..write('syncId: $syncId, ')
+          ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
@@ -1004,7 +1093,9 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
       kembalian,
       namaKasir,
       status,
-      dibatalkanPada);
+      dibatalkanPada,
+      syncId,
+      updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1021,7 +1112,9 @@ class TransaksiData extends DataClass implements Insertable<TransaksiData> {
           other.kembalian == this.kembalian &&
           other.namaKasir == this.namaKasir &&
           other.status == this.status &&
-          other.dibatalkanPada == this.dibatalkanPada);
+          other.dibatalkanPada == this.dibatalkanPada &&
+          other.syncId == this.syncId &&
+          other.updatedAt == this.updatedAt);
 }
 
 class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
@@ -1038,6 +1131,8 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
   final Value<String?> namaKasir;
   final Value<String> status;
   final Value<DateTime?> dibatalkanPada;
+  final Value<String?> syncId;
+  final Value<DateTime?> updatedAt;
   const TransaksiCompanion({
     this.id = const Value.absent(),
     this.totalHarga = const Value.absent(),
@@ -1052,6 +1147,8 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
     this.namaKasir = const Value.absent(),
     this.status = const Value.absent(),
     this.dibatalkanPada = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.updatedAt = const Value.absent(),
   });
   TransaksiCompanion.insert({
     this.id = const Value.absent(),
@@ -1067,6 +1164,8 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
     this.namaKasir = const Value.absent(),
     this.status = const Value.absent(),
     this.dibatalkanPada = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.updatedAt = const Value.absent(),
   }) : totalHarga = Value(totalHarga);
   static Insertable<TransaksiData> custom({
     Expression<int>? id,
@@ -1082,6 +1181,8 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
     Expression<String>? namaKasir,
     Expression<String>? status,
     Expression<DateTime>? dibatalkanPada,
+    Expression<String>? syncId,
+    Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1097,6 +1198,8 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
       if (namaKasir != null) 'nama_kasir': namaKasir,
       if (status != null) 'status': status,
       if (dibatalkanPada != null) 'dibatalkan_pada': dibatalkanPada,
+      if (syncId != null) 'sync_id': syncId,
+      if (updatedAt != null) 'updated_at': updatedAt,
     });
   }
 
@@ -1113,7 +1216,9 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
       Value<int?>? kembalian,
       Value<String?>? namaKasir,
       Value<String>? status,
-      Value<DateTime?>? dibatalkanPada}) {
+      Value<DateTime?>? dibatalkanPada,
+      Value<String?>? syncId,
+      Value<DateTime?>? updatedAt}) {
     return TransaksiCompanion(
       id: id ?? this.id,
       totalHarga: totalHarga ?? this.totalHarga,
@@ -1128,6 +1233,8 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
       namaKasir: namaKasir ?? this.namaKasir,
       status: status ?? this.status,
       dibatalkanPada: dibatalkanPada ?? this.dibatalkanPada,
+      syncId: syncId ?? this.syncId,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
@@ -1173,6 +1280,12 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
     if (dibatalkanPada.present) {
       map['dibatalkan_pada'] = Variable<DateTime>(dibatalkanPada.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
     return map;
   }
 
@@ -1191,7 +1304,9 @@ class TransaksiCompanion extends UpdateCompanion<TransaksiData> {
           ..write('kembalian: $kembalian, ')
           ..write('namaKasir: $namaKasir, ')
           ..write('status: $status, ')
-          ..write('dibatalkanPada: $dibatalkanPada')
+          ..write('dibatalkanPada: $dibatalkanPada, ')
+          ..write('syncId: $syncId, ')
+          ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
@@ -1609,8 +1724,19 @@ class $KategoriTable extends Kategori
           GeneratedColumn.checkTextLength(minTextLength: 1, maxTextLength: 100),
       type: DriftSqlType.string,
       requiredDuringInsert: true);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
   @override
-  List<GeneratedColumn> get $columns => [id, nama];
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [id, nama, syncId, updatedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1630,6 +1756,14 @@ class $KategoriTable extends Kategori
     } else if (isInserting) {
       context.missing(_namaMeta);
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
     return context;
   }
 
@@ -1643,6 +1777,10 @@ class $KategoriTable extends Kategori
           .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
       nama: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}nama'])!,
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id']),
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at']),
     );
   }
 
@@ -1655,12 +1793,21 @@ class $KategoriTable extends Kategori
 class KategoriData extends DataClass implements Insertable<KategoriData> {
   final int id;
   final String nama;
-  const KategoriData({required this.id, required this.nama});
+  final String? syncId;
+  final DateTime? updatedAt;
+  const KategoriData(
+      {required this.id, required this.nama, this.syncId, this.updatedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['nama'] = Variable<String>(nama);
+    if (!nullToAbsent || syncId != null) {
+      map['sync_id'] = Variable<String>(syncId);
+    }
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<DateTime>(updatedAt);
+    }
     return map;
   }
 
@@ -1668,6 +1815,11 @@ class KategoriData extends DataClass implements Insertable<KategoriData> {
     return KategoriCompanion(
       id: Value(id),
       nama: Value(nama),
+      syncId:
+          syncId == null && nullToAbsent ? const Value.absent() : Value(syncId),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
     );
   }
 
@@ -1677,6 +1829,8 @@ class KategoriData extends DataClass implements Insertable<KategoriData> {
     return KategoriData(
       id: serializer.fromJson<int>(json['id']),
       nama: serializer.fromJson<String>(json['nama']),
+      syncId: serializer.fromJson<String?>(json['syncId']),
+      updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
     );
   }
   @override
@@ -1685,17 +1839,28 @@ class KategoriData extends DataClass implements Insertable<KategoriData> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'nama': serializer.toJson<String>(nama),
+      'syncId': serializer.toJson<String?>(syncId),
+      'updatedAt': serializer.toJson<DateTime?>(updatedAt),
     };
   }
 
-  KategoriData copyWith({int? id, String? nama}) => KategoriData(
+  KategoriData copyWith(
+          {int? id,
+          String? nama,
+          Value<String?> syncId = const Value.absent(),
+          Value<DateTime?> updatedAt = const Value.absent()}) =>
+      KategoriData(
         id: id ?? this.id,
         nama: nama ?? this.nama,
+        syncId: syncId.present ? syncId.value : this.syncId,
+        updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
       );
   KategoriData copyWithCompanion(KategoriCompanion data) {
     return KategoriData(
       id: data.id.present ? data.id.value : this.id,
       nama: data.nama.present ? data.nama.value : this.nama,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
 
@@ -1703,44 +1868,66 @@ class KategoriData extends DataClass implements Insertable<KategoriData> {
   String toString() {
     return (StringBuffer('KategoriData(')
           ..write('id: $id, ')
-          ..write('nama: $nama')
+          ..write('nama: $nama, ')
+          ..write('syncId: $syncId, ')
+          ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, nama);
+  int get hashCode => Object.hash(id, nama, syncId, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is KategoriData && other.id == this.id && other.nama == this.nama);
+      (other is KategoriData &&
+          other.id == this.id &&
+          other.nama == this.nama &&
+          other.syncId == this.syncId &&
+          other.updatedAt == this.updatedAt);
 }
 
 class KategoriCompanion extends UpdateCompanion<KategoriData> {
   final Value<int> id;
   final Value<String> nama;
+  final Value<String?> syncId;
+  final Value<DateTime?> updatedAt;
   const KategoriCompanion({
     this.id = const Value.absent(),
     this.nama = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.updatedAt = const Value.absent(),
   });
   KategoriCompanion.insert({
     this.id = const Value.absent(),
     required String nama,
+    this.syncId = const Value.absent(),
+    this.updatedAt = const Value.absent(),
   }) : nama = Value(nama);
   static Insertable<KategoriData> custom({
     Expression<int>? id,
     Expression<String>? nama,
+    Expression<String>? syncId,
+    Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (nama != null) 'nama': nama,
+      if (syncId != null) 'sync_id': syncId,
+      if (updatedAt != null) 'updated_at': updatedAt,
     });
   }
 
-  KategoriCompanion copyWith({Value<int>? id, Value<String>? nama}) {
+  KategoriCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? nama,
+      Value<String?>? syncId,
+      Value<DateTime?>? updatedAt}) {
     return KategoriCompanion(
       id: id ?? this.id,
       nama: nama ?? this.nama,
+      syncId: syncId ?? this.syncId,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
@@ -1753,6 +1940,12 @@ class KategoriCompanion extends UpdateCompanion<KategoriData> {
     if (nama.present) {
       map['nama'] = Variable<String>(nama.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
     return map;
   }
 
@@ -1760,7 +1953,9 @@ class KategoriCompanion extends UpdateCompanion<KategoriData> {
   String toString() {
     return (StringBuffer('KategoriCompanion(')
           ..write('id: $id, ')
-          ..write('nama: $nama')
+          ..write('nama: $nama, ')
+          ..write('syncId: $syncId, ')
+          ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
@@ -1787,6 +1982,11 @@ class $DeletedBarangTable extends DeletedBarang
   late final GeneratedColumn<int> barangId = GeneratedColumn<int>(
       'barang_id', aliasedName, false,
       type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _deletedAtMeta =
       const VerificationMeta('deletedAt');
   @override
@@ -1796,7 +1996,7 @@ class $DeletedBarangTable extends DeletedBarang
       requiredDuringInsert: false,
       defaultValue: currentDateAndTime);
   @override
-  List<GeneratedColumn> get $columns => [id, barangId, deletedAt];
+  List<GeneratedColumn> get $columns => [id, barangId, syncId, deletedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1816,6 +2016,10 @@ class $DeletedBarangTable extends DeletedBarang
     } else if (isInserting) {
       context.missing(_barangIdMeta);
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
     if (data.containsKey('deleted_at')) {
       context.handle(_deletedAtMeta,
           deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
@@ -1833,6 +2037,8 @@ class $DeletedBarangTable extends DeletedBarang
           .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
       barangId: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}barang_id'])!,
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id']),
       deletedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at'])!,
     );
@@ -1848,14 +2054,21 @@ class DeletedBarangData extends DataClass
     implements Insertable<DeletedBarangData> {
   final int id;
   final int barangId;
+  final String? syncId;
   final DateTime deletedAt;
   const DeletedBarangData(
-      {required this.id, required this.barangId, required this.deletedAt});
+      {required this.id,
+      required this.barangId,
+      this.syncId,
+      required this.deletedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['barang_id'] = Variable<int>(barangId);
+    if (!nullToAbsent || syncId != null) {
+      map['sync_id'] = Variable<String>(syncId);
+    }
     map['deleted_at'] = Variable<DateTime>(deletedAt);
     return map;
   }
@@ -1864,6 +2077,8 @@ class DeletedBarangData extends DataClass
     return DeletedBarangCompanion(
       id: Value(id),
       barangId: Value(barangId),
+      syncId:
+          syncId == null && nullToAbsent ? const Value.absent() : Value(syncId),
       deletedAt: Value(deletedAt),
     );
   }
@@ -1874,6 +2089,7 @@ class DeletedBarangData extends DataClass
     return DeletedBarangData(
       id: serializer.fromJson<int>(json['id']),
       barangId: serializer.fromJson<int>(json['barangId']),
+      syncId: serializer.fromJson<String?>(json['syncId']),
       deletedAt: serializer.fromJson<DateTime>(json['deletedAt']),
     );
   }
@@ -1883,20 +2099,27 @@ class DeletedBarangData extends DataClass
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'barangId': serializer.toJson<int>(barangId),
+      'syncId': serializer.toJson<String?>(syncId),
       'deletedAt': serializer.toJson<DateTime>(deletedAt),
     };
   }
 
-  DeletedBarangData copyWith({int? id, int? barangId, DateTime? deletedAt}) =>
+  DeletedBarangData copyWith(
+          {int? id,
+          int? barangId,
+          Value<String?> syncId = const Value.absent(),
+          DateTime? deletedAt}) =>
       DeletedBarangData(
         id: id ?? this.id,
         barangId: barangId ?? this.barangId,
+        syncId: syncId.present ? syncId.value : this.syncId,
         deletedAt: deletedAt ?? this.deletedAt,
       );
   DeletedBarangData copyWithCompanion(DeletedBarangCompanion data) {
     return DeletedBarangData(
       id: data.id.present ? data.id.value : this.id,
       barangId: data.barangId.present ? data.barangId.value : this.barangId,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
@@ -1906,53 +2129,64 @@ class DeletedBarangData extends DataClass
     return (StringBuffer('DeletedBarangData(')
           ..write('id: $id, ')
           ..write('barangId: $barangId, ')
+          ..write('syncId: $syncId, ')
           ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, barangId, deletedAt);
+  int get hashCode => Object.hash(id, barangId, syncId, deletedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is DeletedBarangData &&
           other.id == this.id &&
           other.barangId == this.barangId &&
+          other.syncId == this.syncId &&
           other.deletedAt == this.deletedAt);
 }
 
 class DeletedBarangCompanion extends UpdateCompanion<DeletedBarangData> {
   final Value<int> id;
   final Value<int> barangId;
+  final Value<String?> syncId;
   final Value<DateTime> deletedAt;
   const DeletedBarangCompanion({
     this.id = const Value.absent(),
     this.barangId = const Value.absent(),
+    this.syncId = const Value.absent(),
     this.deletedAt = const Value.absent(),
   });
   DeletedBarangCompanion.insert({
     this.id = const Value.absent(),
     required int barangId,
+    this.syncId = const Value.absent(),
     this.deletedAt = const Value.absent(),
   }) : barangId = Value(barangId);
   static Insertable<DeletedBarangData> custom({
     Expression<int>? id,
     Expression<int>? barangId,
+    Expression<String>? syncId,
     Expression<DateTime>? deletedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (barangId != null) 'barang_id': barangId,
+      if (syncId != null) 'sync_id': syncId,
       if (deletedAt != null) 'deleted_at': deletedAt,
     });
   }
 
   DeletedBarangCompanion copyWith(
-      {Value<int>? id, Value<int>? barangId, Value<DateTime>? deletedAt}) {
+      {Value<int>? id,
+      Value<int>? barangId,
+      Value<String?>? syncId,
+      Value<DateTime>? deletedAt}) {
     return DeletedBarangCompanion(
       id: id ?? this.id,
       barangId: barangId ?? this.barangId,
+      syncId: syncId ?? this.syncId,
       deletedAt: deletedAt ?? this.deletedAt,
     );
   }
@@ -1966,6 +2200,9 @@ class DeletedBarangCompanion extends UpdateCompanion<DeletedBarangData> {
     if (barangId.present) {
       map['barang_id'] = Variable<int>(barangId.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
@@ -1977,6 +2214,7 @@ class DeletedBarangCompanion extends UpdateCompanion<DeletedBarangData> {
     return (StringBuffer('DeletedBarangCompanion(')
           ..write('id: $id, ')
           ..write('barangId: $barangId, ')
+          ..write('syncId: $syncId, ')
           ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
@@ -2012,6 +2250,7 @@ typedef $$BarangTableCreateCompanionBuilder = BarangCompanion Function({
   Value<bool> isSynced,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
+  Value<String?> syncId,
 });
 typedef $$BarangTableUpdateCompanionBuilder = BarangCompanion Function({
   Value<int> id,
@@ -2025,6 +2264,7 @@ typedef $$BarangTableUpdateCompanionBuilder = BarangCompanion Function({
   Value<bool> isSynced,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
+  Value<String?> syncId,
 });
 
 class $$BarangTableFilterComposer
@@ -2068,6 +2308,9 @@ class $$BarangTableFilterComposer
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
 }
 
 class $$BarangTableOrderingComposer
@@ -2111,6 +2354,9 @@ class $$BarangTableOrderingComposer
 
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
 }
 
 class $$BarangTableAnnotationComposer
@@ -2154,6 +2400,9 @@ class $$BarangTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
 }
 
 class $$BarangTableTableManager extends RootTableManager<
@@ -2190,6 +2439,7 @@ class $$BarangTableTableManager extends RootTableManager<
             Value<bool> isSynced = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
+            Value<String?> syncId = const Value.absent(),
           }) =>
               BarangCompanion(
             id: id,
@@ -2203,6 +2453,7 @@ class $$BarangTableTableManager extends RootTableManager<
             isSynced: isSynced,
             createdAt: createdAt,
             updatedAt: updatedAt,
+            syncId: syncId,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -2216,6 +2467,7 @@ class $$BarangTableTableManager extends RootTableManager<
             Value<bool> isSynced = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
+            Value<String?> syncId = const Value.absent(),
           }) =>
               BarangCompanion.insert(
             id: id,
@@ -2229,6 +2481,7 @@ class $$BarangTableTableManager extends RootTableManager<
             isSynced: isSynced,
             createdAt: createdAt,
             updatedAt: updatedAt,
+            syncId: syncId,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
@@ -2263,6 +2516,8 @@ typedef $$TransaksiTableCreateCompanionBuilder = TransaksiCompanion Function({
   Value<String?> namaKasir,
   Value<String> status,
   Value<DateTime?> dibatalkanPada,
+  Value<String?> syncId,
+  Value<DateTime?> updatedAt,
 });
 typedef $$TransaksiTableUpdateCompanionBuilder = TransaksiCompanion Function({
   Value<int> id,
@@ -2278,6 +2533,8 @@ typedef $$TransaksiTableUpdateCompanionBuilder = TransaksiCompanion Function({
   Value<String?> namaKasir,
   Value<String> status,
   Value<DateTime?> dibatalkanPada,
+  Value<String?> syncId,
+  Value<DateTime?> updatedAt,
 });
 
 final class $$TransaksiTableReferences
@@ -2354,6 +2611,12 @@ class $$TransaksiTableFilterComposer
       column: $table.dibatalkanPada,
       builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
   Expression<bool> detailTransaksiRefs(
       Expression<bool> Function($$DetailTransaksiTableFilterComposer f) f) {
     final $$DetailTransaksiTableFilterComposer composer = $composerBuilder(
@@ -2428,6 +2691,12 @@ class $$TransaksiTableOrderingComposer
   ColumnOrderings<DateTime> get dibatalkanPada => $composableBuilder(
       column: $table.dibatalkanPada,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 }
 
 class $$TransaksiTableAnnotationComposer
@@ -2477,6 +2746,12 @@ class $$TransaksiTableAnnotationComposer
 
   GeneratedColumn<DateTime> get dibatalkanPada => $composableBuilder(
       column: $table.dibatalkanPada, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
   Expression<T> detailTransaksiRefs<T extends Object>(
       Expression<T> Function($$DetailTransaksiTableAnnotationComposer a) f) {
@@ -2536,6 +2811,8 @@ class $$TransaksiTableTableManager extends RootTableManager<
             Value<String?> namaKasir = const Value.absent(),
             Value<String> status = const Value.absent(),
             Value<DateTime?> dibatalkanPada = const Value.absent(),
+            Value<String?> syncId = const Value.absent(),
+            Value<DateTime?> updatedAt = const Value.absent(),
           }) =>
               TransaksiCompanion(
             id: id,
@@ -2551,6 +2828,8 @@ class $$TransaksiTableTableManager extends RootTableManager<
             namaKasir: namaKasir,
             status: status,
             dibatalkanPada: dibatalkanPada,
+            syncId: syncId,
+            updatedAt: updatedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -2566,6 +2845,8 @@ class $$TransaksiTableTableManager extends RootTableManager<
             Value<String?> namaKasir = const Value.absent(),
             Value<String> status = const Value.absent(),
             Value<DateTime?> dibatalkanPada = const Value.absent(),
+            Value<String?> syncId = const Value.absent(),
+            Value<DateTime?> updatedAt = const Value.absent(),
           }) =>
               TransaksiCompanion.insert(
             id: id,
@@ -2581,6 +2862,8 @@ class $$TransaksiTableTableManager extends RootTableManager<
             namaKasir: namaKasir,
             status: status,
             dibatalkanPada: dibatalkanPada,
+            syncId: syncId,
+            updatedAt: updatedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
@@ -2932,10 +3215,14 @@ typedef $$DetailTransaksiTableProcessedTableManager = ProcessedTableManager<
 typedef $$KategoriTableCreateCompanionBuilder = KategoriCompanion Function({
   Value<int> id,
   required String nama,
+  Value<String?> syncId,
+  Value<DateTime?> updatedAt,
 });
 typedef $$KategoriTableUpdateCompanionBuilder = KategoriCompanion Function({
   Value<int> id,
   Value<String> nama,
+  Value<String?> syncId,
+  Value<DateTime?> updatedAt,
 });
 
 class $$KategoriTableFilterComposer
@@ -2952,6 +3239,12 @@ class $$KategoriTableFilterComposer
 
   ColumnFilters<String> get nama => $composableBuilder(
       column: $table.nama, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
 }
 
 class $$KategoriTableOrderingComposer
@@ -2968,6 +3261,12 @@ class $$KategoriTableOrderingComposer
 
   ColumnOrderings<String> get nama => $composableBuilder(
       column: $table.nama, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 }
 
 class $$KategoriTableAnnotationComposer
@@ -2984,6 +3283,12 @@ class $$KategoriTableAnnotationComposer
 
   GeneratedColumn<String> get nama =>
       $composableBuilder(column: $table.nama, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 }
 
 class $$KategoriTableTableManager extends RootTableManager<
@@ -3011,18 +3316,26 @@ class $$KategoriTableTableManager extends RootTableManager<
           updateCompanionCallback: ({
             Value<int> id = const Value.absent(),
             Value<String> nama = const Value.absent(),
+            Value<String?> syncId = const Value.absent(),
+            Value<DateTime?> updatedAt = const Value.absent(),
           }) =>
               KategoriCompanion(
             id: id,
             nama: nama,
+            syncId: syncId,
+            updatedAt: updatedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
             required String nama,
+            Value<String?> syncId = const Value.absent(),
+            Value<DateTime?> updatedAt = const Value.absent(),
           }) =>
               KategoriCompanion.insert(
             id: id,
             nama: nama,
+            syncId: syncId,
+            updatedAt: updatedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
@@ -3047,12 +3360,14 @@ typedef $$DeletedBarangTableCreateCompanionBuilder = DeletedBarangCompanion
     Function({
   Value<int> id,
   required int barangId,
+  Value<String?> syncId,
   Value<DateTime> deletedAt,
 });
 typedef $$DeletedBarangTableUpdateCompanionBuilder = DeletedBarangCompanion
     Function({
   Value<int> id,
   Value<int> barangId,
+  Value<String?> syncId,
   Value<DateTime> deletedAt,
 });
 
@@ -3070,6 +3385,9 @@ class $$DeletedBarangTableFilterComposer
 
   ColumnFilters<int> get barangId => $composableBuilder(
       column: $table.barangId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnFilters(column));
@@ -3090,6 +3408,9 @@ class $$DeletedBarangTableOrderingComposer
   ColumnOrderings<int> get barangId => $composableBuilder(
       column: $table.barangId, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
 }
@@ -3108,6 +3429,9 @@ class $$DeletedBarangTableAnnotationComposer
 
   GeneratedColumn<int> get barangId =>
       $composableBuilder(column: $table.barangId, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
@@ -3141,21 +3465,25 @@ class $$DeletedBarangTableTableManager extends RootTableManager<
           updateCompanionCallback: ({
             Value<int> id = const Value.absent(),
             Value<int> barangId = const Value.absent(),
+            Value<String?> syncId = const Value.absent(),
             Value<DateTime> deletedAt = const Value.absent(),
           }) =>
               DeletedBarangCompanion(
             id: id,
             barangId: barangId,
+            syncId: syncId,
             deletedAt: deletedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
             required int barangId,
+            Value<String?> syncId = const Value.absent(),
             Value<DateTime> deletedAt = const Value.absent(),
           }) =>
               DeletedBarangCompanion.insert(
             id: id,
             barangId: barangId,
+            syncId: syncId,
             deletedAt: deletedAt,
           ),
           withReferenceMapper: (p0) => p0

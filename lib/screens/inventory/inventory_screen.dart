@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../providers/category_provider.dart';
+import '../../providers/cloudflare_sync_provider.dart';
 import '../../providers/google_sheets_provider.dart';
 import '../../providers/inventory_provider.dart';
 import '../../providers/system_settings_provider.dart';
@@ -35,6 +37,15 @@ class InventoryScreen extends ConsumerWidget {
     final selectedSort = ref.watch(inventorySortOptionProvider);
     final systemSettings = ref.watch(systemSettingsNotifierProvider);
     final kategoriOptions = ref.watch(categoryNamesProvider);
+    final hasCloudflareSync = ref.watch(
+      cloudflareSyncProvider.select((s) => s.isConfigured),
+    );
+    final isCloudflareSyncing = ref.watch(
+      cloudflareSyncProvider.select((s) => s.isSyncing),
+    );
+    final hasSheetsUrl = ref.watch(
+      googleSheetsSyncProvider.select((s) => s.webAppUrl.trim().isNotEmpty),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -45,12 +56,32 @@ class InventoryScreen extends ConsumerWidget {
           child: Divider(height: 1),
         ),
         actions: [
-          IconButton(
-            icon: Icon(Icons.sync_alt, color: semantic.success),
-            tooltip: 'Sync Google Sheets',
-            onPressed: () => _handleQuickSync(context, ref),
-          ),
-          const SizedBox(width: AppSpacing.sm),
+          if (hasCloudflareSync) ...[
+            IconButton(
+              icon: isCloudflareSyncing
+                  ? SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: semantic.success,
+                      ),
+                    )
+                  : Icon(Icons.cloud_sync_outlined, color: semantic.success),
+              tooltip: 'Sync Cloudflare D1',
+              onPressed: isCloudflareSyncing
+                  ? null
+                  : () => _handleCloudflareQuickSync(context, ref),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+          ] else if (hasSheetsUrl) ...[
+            IconButton(
+              icon: Icon(Icons.sync_alt, color: semantic.success),
+              tooltip: 'Sync Google Sheets',
+              onPressed: () => _handleQuickSync(context, ref),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+          ],
         ],
       ),
       floatingActionButton: SpeedDial(
@@ -394,6 +425,41 @@ class InventoryScreen extends ConsumerWidget {
         }
       }
     }
+  }
+
+  Future<void> _handleCloudflareQuickSync(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final scheme = Theme.of(context).colorScheme;
+    final semantic = AppSemanticColors.of(context);
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Menyinkronkan data dengan Cloudflare D1...'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+
+    final result = await ref.read(cloudflareSyncProvider.notifier).syncNow();
+    if (!context.mounted) return;
+
+    if (result.success) HapticFeedback.lightImpact();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            result.message,
+            style: TextStyle(
+              color: result.success ? semantic.onSuccess : scheme.onError,
+            ),
+          ),
+          backgroundColor: result.success ? semantic.success : scheme.error,
+        ),
+      );
   }
 
   Future<void> _handleQuickSync(BuildContext context, WidgetRef ref) async {

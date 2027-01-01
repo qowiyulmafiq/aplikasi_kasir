@@ -1,0 +1,18 @@
+{
+  "name": "kasir-kulo-sync",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "types": "wrangler types",
+    "typecheck": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 execute kasir-kulo-db --local --file=schema.sql",
+    "db:migrate:remote": "wrangler d1 execute kasir-kulo-db --remote --file=schema.sql"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "wrangler": "^4.177.0"
+  }
+}

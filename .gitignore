@@ -47,3 +47,11 @@ app.*.map.json
 # Mengabaikan konfigurasi AI Ponytail agar tidak masuk ke GitHub
 .agents
 PROJECT_STATUS.md
+
+# Cloudflare Worker build, config pribadi, & secret files
+.wrangler/
+*.dev.vars
+cloudflare_worker/node_modules/
+cloudflare_worker/.wrangler/
+cloudflare_worker/.dev.vars
+cloudflare_worker/wrangler.jsonc

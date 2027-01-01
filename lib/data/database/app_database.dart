@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
@@ -19,6 +20,7 @@ class Barang extends Table {
   BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  TextColumn get syncId => text().nullable()();
 }
 
 class Transaksi extends Table {
@@ -40,6 +42,10 @@ class Transaksi extends Table {
   // Status transaksi (schema v6): 'selesai' | 'dibatalkan'
   TextColumn get status => text().withDefault(const Constant('selesai'))();
   DateTimeColumn get dibatalkanPada => dateTime().nullable()();
+
+  // Metadata sinkronisasi cloud (schema v7).
+  TextColumn get syncId => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
 }
 
 class DetailTransaksi extends Table {
@@ -57,18 +63,33 @@ class DetailTransaksi extends Table {
 class Kategori extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get nama => text().withLength(min: 1, max: 100)();
+  TextColumn get syncId => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
 }
 
 class DeletedBarang extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get barangId => integer()();
+  TextColumn get syncId => text().nullable()();
   DateTimeColumn get deletedAt => dateTime().withDefault(currentDateAndTime)();
 }
 
 @DriftDatabase(tables: [Barang, Transaksi, DetailTransaksi, Kategori, DeletedBarang])
 class AppDatabase extends _$AppDatabase {
-  static const int currentSchemaVersion = 6;
+  static const int currentSchemaVersion = 7;
   static const String databaseFileName = 'pos_offline.sqlite';
+  static final Random _secureRandom = Random.secure();
+
+  /// Menghasilkan UUID v4 RFC 4122 tanpa dependency eksternal.
+  static String generateSyncId() {
+    final bytes = List<int>.generate(16, (_) => _secureRandom.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-'
+        '${hex.substring(20)}';
+  }
 
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
@@ -116,18 +137,91 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(transaksi, transaksi.status);
           await m.addColumn(transaksi, transaksi.dibatalkanPada);
         }
+        if (from < 7) {
+          await m.addColumn(barang, barang.syncId);
+          await m.addColumn(transaksi, transaksi.syncId);
+          await m.addColumn(transaksi, transaksi.updatedAt);
+          await m.addColumn(kategori, kategori.syncId);
+          await m.addColumn(kategori, kategori.updatedAt);
+          await m.addColumn(deletedBarang, deletedBarang.syncId);
+        }
       },
       beforeOpen: (details) async {
         await customStatement('PRAGMA foreign_keys = ON');
         // Initial seed default categories if empty
         final listKategori = await select(kategori).get();
         if (listKategori.isEmpty) {
+          final now = DateTime.now().toUtc();
           final defaultCategories = ['Umum', 'Sembako', 'Makanan', 'Minuman', 'Lainnya'];
           for (final cat in defaultCategories) {
-            await into(kategori).insert(KategoriCompanion.insert(nama: cat));
+            await into(kategori).insert(
+              KategoriCompanion.insert(
+                nama: cat,
+                syncId: Value(generateSyncId()),
+                updatedAt: Value(now),
+              ),
+            );
           }
         }
+        await _ensureSyncMetadataInitialized();
       },
+    );
+  }
+
+  /// Memastikan seluruh baris lama (dari v6 atau restore backup) memiliki
+  /// `sync_id` & `updated_at` valid, serta membuat unique index `sync_id`.
+  Future<void> _ensureSyncMetadataInitialized() async {
+    final now = DateTime.now().toUtc();
+
+    final barangTanpaSync = await (select(barang)
+          ..where((b) => b.syncId.isNull() | b.syncId.equals('')))
+        .get();
+    for (final row in barangTanpaSync) {
+      await (update(barang)..where((b) => b.id.equals(row.id))).write(
+        BarangCompanion(syncId: Value(generateSyncId())),
+      );
+    }
+
+    final kategoriTanpaMeta = await (select(kategori)
+          ..where((k) =>
+              k.syncId.isNull() | k.syncId.equals('') | k.updatedAt.isNull()))
+        .get();
+    for (final row in kategoriTanpaMeta) {
+      await (update(kategori)..where((k) => k.id.equals(row.id))).write(
+        KategoriCompanion(
+          syncId: (row.syncId == null || row.syncId!.isEmpty)
+              ? Value(generateSyncId())
+              : const Value.absent(),
+          updatedAt: row.updatedAt == null ? Value(now) : const Value.absent(),
+        ),
+      );
+    }
+
+    final trxTanpaMeta = await (select(transaksi)
+          ..where((t) =>
+              t.syncId.isNull() | t.syncId.equals('') | t.updatedAt.isNull()))
+        .get();
+    for (final row in trxTanpaMeta) {
+      await (update(transaksi)..where((t) => t.id.equals(row.id))).write(
+        TransaksiCompanion(
+          syncId: (row.syncId == null || row.syncId!.isEmpty)
+              ? Value(generateSyncId())
+              : const Value.absent(),
+          updatedAt: row.updatedAt == null
+              ? Value(row.dibatalkanPada ?? row.tanggalTransaksi)
+              : const Value.absent(),
+        ),
+      );
+    }
+
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_barang_sync_id ON barang (sync_id)',
+    );
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_kategori_sync_id ON kategori (sync_id)',
+    );
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_transaksi_sync_id ON transaksi (sync_id)',
     );
   }
 
@@ -141,17 +235,41 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<int> insertKategori(KategoriCompanion companion) {
-    return into(kategori).insert(companion);
+    final now = DateTime.now().toUtc();
+    final withMeta = companion.copyWith(
+      syncId: (!companion.syncId.present ||
+              (companion.syncId.value ?? '').isEmpty)
+          ? Value(generateSyncId())
+          : companion.syncId,
+      updatedAt: !companion.updatedAt.present || companion.updatedAt.value == null
+          ? Value(now)
+          : companion.updatedAt,
+    );
+    return into(kategori).insert(withMeta);
   }
 
   Future<bool> updateKategori(KategoriData data) {
-    return update(kategori).replace(data);
+    final normalized = data.copyWith(
+      syncId: Value(
+        (data.syncId == null || data.syncId!.isEmpty)
+            ? generateSyncId()
+            : data.syncId,
+      ),
+      updatedAt: Value(DateTime.now().toUtc()),
+    );
+    return update(kategori).replace(normalized);
   }
 
   Future<void> deleteKategori(int idKategori, String namaKategori) async {
     await transaction(() async {
       await (update(barang)..where((b) => b.kategori.equals(namaKategori)))
-          .write(const BarangCompanion(kategori: Value('Umum')));
+          .write(
+        BarangCompanion(
+          kategori: const Value('Umum'),
+          isSynced: const Value(false),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
       await (delete(kategori)..where((k) => k.id.equals(idKategori))).go();
     });
   }
@@ -161,28 +279,68 @@ class AppDatabase extends _$AppDatabase {
     return select(barang).watch();
   }
 
+  Future<List<BarangData>> getAllBarang() {
+    return select(barang).get();
+  }
+
   // Menambah barang baru
   Future<int> insertBarang(BarangCompanion barangCompanion) {
-    return into(barang).insert(barangCompanion);
+    final now = DateTime.now().toUtc();
+    final withMeta = barangCompanion.copyWith(
+      syncId: (!barangCompanion.syncId.present ||
+              (barangCompanion.syncId.value ?? '').isEmpty)
+          ? Value(generateSyncId())
+          : barangCompanion.syncId,
+      updatedAt: !barangCompanion.updatedAt.present
+          ? Value(now)
+          : barangCompanion.updatedAt,
+    );
+    return into(barang).insert(withMeta);
   }
 
   // Menambah banyak barang sekaligus (Batch Insert secara atomis)
   Future<void> batchInsertBarang(List<BarangCompanion> items) async {
+    final now = DateTime.now().toUtc();
+    final normalized = items
+        .map(
+          (item) => item.copyWith(
+            syncId: (!item.syncId.present || (item.syncId.value ?? '').isEmpty)
+                ? Value(generateSyncId())
+                : item.syncId,
+            updatedAt:
+                !item.updatedAt.present ? Value(now) : item.updatedAt,
+          ),
+        )
+        .toList();
     await batch((b) {
-      b.insertAll(barang, items);
+      b.insertAll(barang, normalized);
     });
   }
 
-  // Mengubah data barang
+  // Mengubah data barang (otomatis tandai isSynced=false & perbarui updatedAt).
   Future<bool> updateBarang(BarangData barangData) {
-    return update(barang).replace(barangData);
+    final normalized = barangData.copyWith(
+      syncId: Value(
+        (barangData.syncId == null || barangData.syncId!.isEmpty)
+            ? generateSyncId()
+            : barangData.syncId,
+      ),
+      isSynced: false,
+      updatedAt: DateTime.now().toUtc(),
+    );
+    return update(barang).replace(normalized);
   }
 
   // Menghapus barang. Detail transaksi lama tidak ikut dihapus agar riwayat/struk tetap utuh.
   Future<void> deleteBarang(BarangData barangData) async {
     await transaction(() async {
       await (delete(barang)..where((b) => b.id.equals(barangData.id))).go();
-      await into(deletedBarang).insert(DeletedBarangCompanion.insert(barangId: barangData.id));
+      await into(deletedBarang).insert(
+        DeletedBarangCompanion.insert(
+          barangId: barangData.id,
+          syncId: Value(barangData.syncId),
+        ),
+      );
     });
   }
 
@@ -218,7 +376,13 @@ class AppDatabase extends _$AppDatabase {
       for (final companion in items) {
         final categoryName = companion.kategori.value.trim();
         if (categoryName.isNotEmpty && !existingCategories.contains(categoryName.toLowerCase())) {
-          await into(kategori).insert(KategoriCompanion.insert(nama: categoryName));
+          await into(kategori).insert(
+            KategoriCompanion.insert(
+              nama: categoryName,
+              syncId: Value(generateSyncId()),
+              updatedAt: Value(DateTime.now().toUtc()),
+            ),
+          );
           existingCategories.add(categoryName.toLowerCase());
         }
 
@@ -234,15 +398,19 @@ class AppDatabase extends _$AppDatabase {
             companion.copyWith(
               id: Value(targetItem.id),
               isSynced: const Value(true),
-              updatedAt: Value(DateTime.now()),
+              updatedAt: Value(DateTime.now().toUtc()),
             ),
           );
         } else {
           final insertedId = await into(barang).insert(
             companion.copyWith(
+              syncId: (!companion.syncId.present ||
+                      (companion.syncId.value ?? '').isEmpty)
+                  ? Value(generateSyncId())
+                  : companion.syncId,
               isSynced: const Value(true),
-              createdAt: Value(DateTime.now()),
-              updatedAt: Value(DateTime.now()),
+              createdAt: Value(DateTime.now().toUtc()),
+              updatedAt: Value(DateTime.now().toUtc()),
             ),
           );
           final newRecord = await (select(barang)..where((b) => b.id.equals(insertedId))).getSingle();
@@ -250,6 +418,304 @@ class AppDatabase extends _$AppDatabase {
           nameMap[newRecord.nama.toLowerCase().trim()] = newRecord;
         }
       }
+    });
+  }
+
+  // --- Cloudflare D1 Sync Helpers ---
+
+  Future<List<TransaksiData>> getUnsyncedTransaksi() {
+    return (select(transaksi)..where((t) => t.isSynced.equals(false))).get();
+  }
+
+  Future<List<DeletedBarangData>> getDeletedBarangEntries() {
+    return select(deletedBarang).get();
+  }
+
+  Future<void> markBarangAsSyncedBySyncIds(List<String> syncIds) async {
+    if (syncIds.isEmpty) return;
+    await (update(barang)..where((b) => b.syncId.isIn(syncIds)))
+        .write(const BarangCompanion(isSynced: Value(true)));
+  }
+
+  Future<void> markTransaksiAsSyncedBySyncIds(List<String> syncIds) async {
+    if (syncIds.isEmpty) return;
+    await (update(transaksi)..where((t) => t.syncId.isIn(syncIds)))
+        .write(const TransaksiCompanion(isSynced: Value(true)));
+  }
+
+  Future<void> clearDeletedBarangBySyncIds(List<String> syncIds) async {
+    if (syncIds.isEmpty) return;
+    await (delete(deletedBarang)..where((d) => d.syncId.isIn(syncIds))).go();
+  }
+
+  /// Mengatur ulang status `isSynced = false` pada semua data lokal
+  /// (dipakai saat pengguna berpindah ke Worker URL atau Store ID baru).
+  Future<void> resetAllSyncFlags() async {
+    await transaction(() async {
+      await update(barang).write(const BarangCompanion(isSynced: Value(false)));
+      await update(transaksi)
+          .write(const TransaksiCompanion(isSynced: Value(false)));
+    });
+  }
+
+  /// Menerapkan hasil pull delta dari Cloudflare D1 secara atomis.
+  /// - Mempertahankan `gambarPath` lokal pada barang yang sudah ada.
+  /// - Mencocokkan kategori bawaan berdasarkan nama untuk mencegah duplikat.
+  /// - Transaksi yang sudah `dibatalkan` tidak pernah kembali ke `selesai`.
+  Future<
+      ({
+        int kategoriApplied,
+        int barangApplied,
+        int barangDeleted,
+        int transaksiApplied,
+      })> applyCloudflarePull({
+    required List<CloudflarePulledKategori> pulledKategori,
+    required List<CloudflarePulledBarang> pulledBarang,
+    required List<CloudflarePulledTransaksi> pulledTransaksi,
+  }) async {
+    return transaction(() async {
+      var kategoriApplied = 0;
+      var barangApplied = 0;
+      var barangDeleted = 0;
+      var transaksiApplied = 0;
+
+      // 1. Terapkan Kategori
+      final existingKategori = await select(kategori).get();
+      final katBySyncId = <String, KategoriData>{
+        for (final k in existingKategori)
+          if (k.syncId != null && k.syncId!.isNotEmpty) k.syncId!: k,
+      };
+      final katByName = <String, KategoriData>{
+        for (final k in existingKategori) k.nama.toLowerCase().trim(): k,
+      };
+
+      for (final remote in pulledKategori) {
+        if (remote.deletedAt != null) continue;
+        final cleanName = remote.nama.trim();
+        if (cleanName.isEmpty) continue;
+
+        final bySync = katBySyncId[remote.syncId];
+        final byName = katByName[cleanName.toLowerCase()];
+        final target = bySync ?? byName;
+
+        if (target != null) {
+          final localUpdated = target.updatedAt?.toUtc();
+          final shouldAdoptSyncId = target.syncId != remote.syncId;
+          final remoteNewerOrEqual =
+              localUpdated == null || !remote.updatedAt.isBefore(localUpdated);
+
+          if (shouldAdoptSyncId || remoteNewerOrEqual) {
+            await (update(kategori)..where((k) => k.id.equals(target.id)))
+                .write(
+              KategoriCompanion(
+                syncId: Value(remote.syncId),
+                nama: remoteNewerOrEqual ? Value(cleanName) : const Value.absent(),
+                updatedAt: remoteNewerOrEqual
+                    ? Value(remote.updatedAt.toUtc())
+                    : const Value.absent(),
+              ),
+            );
+            final updated = target.copyWith(
+              syncId: Value(remote.syncId),
+              nama: remoteNewerOrEqual ? cleanName : target.nama,
+              updatedAt: Value(
+                remoteNewerOrEqual
+                    ? remote.updatedAt.toUtc()
+                    : target.updatedAt,
+              ),
+            );
+            katBySyncId[remote.syncId] = updated;
+            katByName[updated.nama.toLowerCase().trim()] = updated;
+            kategoriApplied++;
+          }
+        } else {
+          final id = await into(kategori).insert(
+            KategoriCompanion.insert(
+              nama: cleanName,
+              syncId: Value(remote.syncId),
+              updatedAt: Value(remote.updatedAt.toUtc()),
+            ),
+          );
+          final created = KategoriData(
+            id: id,
+            nama: cleanName,
+            syncId: remote.syncId,
+            updatedAt: remote.updatedAt.toUtc(),
+          );
+          katBySyncId[remote.syncId] = created;
+          katByName[cleanName.toLowerCase()] = created;
+          kategoriApplied++;
+        }
+      }
+
+      // 2. Terapkan Barang
+      final existingBarang = await select(barang).get();
+      final barangBySyncId = <String, BarangData>{
+        for (final b in existingBarang)
+          if (b.syncId != null && b.syncId!.isNotEmpty) b.syncId!: b,
+      };
+
+      for (final remote in pulledBarang) {
+        final existing = barangBySyncId[remote.syncId];
+
+        if (remote.deletedAt != null) {
+          if (existing != null &&
+              (existing.isSynced ||
+                  !remote.updatedAt.isBefore(existing.updatedAt.toUtc()))) {
+            await (delete(barang)..where((b) => b.id.equals(existing.id))).go();
+            barangBySyncId.remove(remote.syncId);
+            barangDeleted++;
+          }
+          continue;
+        }
+
+        // Pastikan kategori produk tersedia di tabel kategori lokal.
+        final catName = remote.kategori.trim();
+        if (catName.isNotEmpty && !katByName.containsKey(catName.toLowerCase())) {
+          final catId = await into(kategori).insert(
+            KategoriCompanion.insert(
+              nama: catName,
+              syncId: Value(generateSyncId()),
+              updatedAt: Value(remote.updatedAt.toUtc()),
+            ),
+          );
+          final createdCat = KategoriData(
+            id: catId,
+            nama: catName,
+            updatedAt: remote.updatedAt.toUtc(),
+          );
+          katByName[catName.toLowerCase()] = createdCat;
+        }
+
+        if (existing != null) {
+          if (!existing.isSynced &&
+              existing.updatedAt.toUtc().isAfter(remote.updatedAt.toUtc())) {
+            continue;
+          }
+          await (update(barang)..where((b) => b.id.equals(existing.id))).write(
+            BarangCompanion(
+              nama: Value(remote.nama),
+              kategori: Value(remote.kategori),
+              harga: Value(remote.harga),
+              stok: Value(remote.stok),
+              stokMinimal: Value(remote.stokMinimal),
+              kelolaStok: Value(remote.kelolaStok),
+              updatedAt: Value(remote.updatedAt.toUtc()),
+              isSynced: const Value(true),
+            ),
+          );
+          barangBySyncId[remote.syncId] = existing.copyWith(
+            nama: remote.nama,
+            kategori: remote.kategori,
+            harga: remote.harga,
+            stok: remote.stok,
+            stokMinimal: remote.stokMinimal,
+            kelolaStok: remote.kelolaStok,
+            updatedAt: remote.updatedAt.toUtc(),
+            isSynced: true,
+          );
+          barangApplied++;
+        } else {
+          final newId = await into(barang).insert(
+            BarangCompanion.insert(
+              nama: remote.nama,
+              kategori: remote.kategori,
+              harga: remote.harga,
+              stok: Value(remote.stok),
+              stokMinimal: Value(remote.stokMinimal),
+              kelolaStok: Value(remote.kelolaStok),
+              isSynced: const Value(true),
+              createdAt: Value(remote.createdAt.toUtc()),
+              updatedAt: Value(remote.updatedAt.toUtc()),
+              syncId: Value(remote.syncId),
+            ),
+          );
+          final inserted = await (select(barang)
+                ..where((b) => b.id.equals(newId)))
+              .getSingle();
+          barangBySyncId[remote.syncId] = inserted;
+          barangApplied++;
+        }
+      }
+
+      // 3. Terapkan Transaksi + DetailTransaksi
+      final existingTrx = await select(transaksi).get();
+      final trxBySyncId = <String, TransaksiData>{
+        for (final t in existingTrx)
+          if (t.syncId != null && t.syncId!.isNotEmpty) t.syncId!: t,
+      };
+
+      for (final remote in pulledTransaksi) {
+        final existing = trxBySyncId[remote.syncId];
+        if (existing != null) {
+          final shouldCancel =
+              remote.status == 'dibatalkan' && existing.status != 'dibatalkan';
+          if (shouldCancel || !existing.isSynced) {
+            await (update(transaksi)..where((t) => t.id.equals(existing.id)))
+                .write(
+              TransaksiCompanion(
+                status: shouldCancel
+                    ? const Value('dibatalkan')
+                    : const Value.absent(),
+                dibatalkanPada: shouldCancel
+                    ? Value(remote.dibatalkanPada?.toUtc() ??
+                        remote.updatedAt.toUtc())
+                    : const Value.absent(),
+                updatedAt: shouldCancel
+                    ? Value(remote.updatedAt.toUtc())
+                    : const Value.absent(),
+                isSynced: const Value(true),
+              ),
+            );
+            if (shouldCancel) transaksiApplied++;
+          }
+          continue;
+        }
+
+        final newTrxId = await into(transaksi).insert(
+          TransaksiCompanion.insert(
+            totalHarga: remote.totalHarga,
+            tanggalTransaksi: Value(remote.tanggalTransaksi.toUtc()),
+            isSynced: const Value(true),
+            subtotal: Value(remote.subtotal),
+            pajak: Value(remote.pajak),
+            persentasePajak: Value(remote.persentasePajak),
+            metodePembayaran: Value(remote.metodePembayaran),
+            nominalBayar: Value(remote.nominalBayar),
+            kembalian: Value(remote.kembalian),
+            namaKasir: Value(remote.namaKasir),
+            status: Value(
+              remote.status == 'dibatalkan' ? 'dibatalkan' : 'selesai',
+            ),
+            dibatalkanPada: Value(remote.dibatalkanPada?.toUtc()),
+            syncId: Value(remote.syncId),
+            updatedAt: Value(remote.updatedAt.toUtc()),
+          ),
+        );
+
+        for (final d in remote.details) {
+          final linkedBarang =
+              d.barangSyncId != null ? barangBySyncId[d.barangSyncId!] : null;
+          await into(detailTransaksi).insert(
+            DetailTransaksiCompanion.insert(
+              idTransaksi: newTrxId,
+              idBarang: linkedBarang?.id ?? d.idBarangLokal ?? 0,
+              namaBarang: Value(d.namaBarang),
+              kuantitas: d.kuantitas,
+              hargaSatuan: d.hargaSatuan,
+              subtotal: d.subtotal,
+            ),
+          );
+        }
+        transaksiApplied++;
+      }
+
+      return (
+        kategoriApplied: kategoriApplied,
+        barangApplied: barangApplied,
+        barangDeleted: barangDeleted,
+        transaksiApplied: transaksiApplied,
+      );
     });
   }
 
@@ -272,6 +738,7 @@ class AppDatabase extends _$AppDatabase {
     String? namaKasir,
   }) async {
     return transaction(() async {
+      final now = DateTime.now().toUtc();
       // 1. Simpan header ke tabel Transaksi dan ambil ID barunya
       final idTransaksiBaru = await into(transaksi).insert(
         TransaksiCompanion.insert(
@@ -283,6 +750,8 @@ class AppDatabase extends _$AppDatabase {
           nominalBayar: Value(nominalBayar),
           kembalian: Value(kembalian),
           namaKasir: Value(namaKasir),
+          syncId: Value(generateSyncId()),
+          updatedAt: Value(now),
         ),
       );
 
@@ -292,7 +761,7 @@ class AppDatabase extends _$AppDatabase {
           item.copyWith(idTransaksi: Value(idTransaksiBaru)),
         );
 
-        // 3. Potong stok barang secara otomatis
+        // 3. Potong stok barang secara otomatis & tandai belum tersinkronisasi
         final idBarangTarget = item.idBarang.value;
         final kuantitasBeli = item.kuantitas.value;
 
@@ -300,7 +769,13 @@ class AppDatabase extends _$AppDatabase {
         if (targetBarang != null) {
           final sisaStokBaru = targetBarang.stok - kuantitasBeli;
           await (update(barang)..where((b) => b.id.equals(idBarangTarget)))
-              .write(BarangCompanion(stok: Value(sisaStokBaru)));
+              .write(
+            BarangCompanion(
+              stok: Value(sisaStokBaru),
+              isSynced: const Value(false),
+              updatedAt: Value(now),
+            ),
+          );
         }
       }
       return idTransaksiBaru;
@@ -373,6 +848,7 @@ class AppDatabase extends _$AppDatabase {
         return false;
       }
 
+      final now = DateTime.now().toUtc();
       if (kembalikanStok) {
         final rincian = await (select(detailTransaksi)
               ..where((t) => t.idTransaksi.equals(idTransaksi)))
@@ -383,8 +859,13 @@ class AppDatabase extends _$AppDatabase {
               .getSingleOrNull();
           if (targetBarang != null) {
             await (update(barang)..where((b) => b.id.equals(item.idBarang)))
-                .write(BarangCompanion(
-                    stok: Value(targetBarang.stok + item.kuantitas)));
+                .write(
+              BarangCompanion(
+                stok: Value(targetBarang.stok + item.kuantitas),
+                isSynced: const Value(false),
+                updatedAt: Value(now),
+              ),
+            );
           }
         }
       }
@@ -392,7 +873,9 @@ class AppDatabase extends _$AppDatabase {
       await (update(transaksi)..where((t) => t.id.equals(idTransaksi))).write(
         TransaksiCompanion(
           status: const Value('dibatalkan'),
-          dibatalkanPada: Value(DateTime.now()),
+          dibatalkanPada: Value(now),
+          updatedAt: Value(now),
+          isSynced: const Value(false),
         ),
       );
       return true;
@@ -402,13 +885,20 @@ class AppDatabase extends _$AppDatabase {
   // Menghapus transaksi beserta detailnya dan mengembalikan stok barang
   Future<void> deleteTransaksi(int idTransaksi, {bool kembalikanStok = true}) async {
     await transaction(() async {
+      final now = DateTime.now().toUtc();
       if (kembalikanStok) {
         final rincian = await (select(detailTransaksi)..where((t) => t.idTransaksi.equals(idTransaksi))).get();
         for (var item in rincian) {
           final targetBarang = await (select(barang)..where((b) => b.id.equals(item.idBarang))).getSingleOrNull();
           if (targetBarang != null) {
             await (update(barang)..where((b) => b.id.equals(item.idBarang)))
-                .write(BarangCompanion(stok: Value(targetBarang.stok + item.kuantitas)));
+                .write(
+              BarangCompanion(
+                stok: Value(targetBarang.stok + item.kuantitas),
+                isSynced: const Value(false),
+                updatedAt: Value(now),
+              ),
+            );
           }
         }
       }
@@ -452,6 +942,100 @@ class DetailTransaksiWithBarang {
   DetailTransaksiWithBarang(this.detail, this.barang);
 
   String get nama => detail.namaBarang ?? barang?.nama ?? '(Barang dihapus)';
+}
+
+class CloudflarePulledKategori {
+  final String syncId;
+  final String nama;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+
+  const CloudflarePulledKategori({
+    required this.syncId,
+    required this.nama,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+}
+
+class CloudflarePulledBarang {
+  final String syncId;
+  final String nama;
+  final String kategori;
+  final int harga;
+  final int stok;
+  final int stokMinimal;
+  final bool kelolaStok;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+
+  const CloudflarePulledBarang({
+    required this.syncId,
+    required this.nama,
+    required this.kategori,
+    required this.harga,
+    required this.stok,
+    required this.stokMinimal,
+    required this.kelolaStok,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+}
+
+class CloudflarePulledDetailTransaksi {
+  final String? barangSyncId;
+  final int? idBarangLokal;
+  final String namaBarang;
+  final int kuantitas;
+  final int hargaSatuan;
+  final int subtotal;
+
+  const CloudflarePulledDetailTransaksi({
+    this.barangSyncId,
+    this.idBarangLokal,
+    required this.namaBarang,
+    required this.kuantitas,
+    required this.hargaSatuan,
+    required this.subtotal,
+  });
+}
+
+class CloudflarePulledTransaksi {
+  final String syncId;
+  final int? localId;
+  final int totalHarga;
+  final int? subtotal;
+  final int? pajak;
+  final double? persentasePajak;
+  final String? metodePembayaran;
+  final int? nominalBayar;
+  final int? kembalian;
+  final String? namaKasir;
+  final String status;
+  final DateTime tanggalTransaksi;
+  final DateTime? dibatalkanPada;
+  final DateTime updatedAt;
+  final List<CloudflarePulledDetailTransaksi> details;
+
+  const CloudflarePulledTransaksi({
+    required this.syncId,
+    this.localId,
+    required this.totalHarga,
+    this.subtotal,
+    this.pajak,
+    this.persentasePajak,
+    this.metodePembayaran,
+    this.nominalBayar,
+    this.kembalian,
+    this.namaKasir,
+    required this.status,
+    required this.tanggalTransaksi,
+    this.dibatalkanPada,
+    required this.updatedAt,
+    required this.details,
+  });
 }
 
 LazyDatabase _openConnection() {

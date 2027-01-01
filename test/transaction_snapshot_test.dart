@@ -334,4 +334,117 @@ void main() {
         .getSingle();
     expect(barangAgain.stok, 10);
   });
+
+  test('migrasi schema v6 -> v7 melakukan backfill syncId, updatedAt, dan outbox delete',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('pos_v6_migration_');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File(p.join(dir.path, 'legacy_v6.sqlite'));
+
+    final raw = sqlite.sqlite3.open(file.path);
+    raw.execute('''
+      CREATE TABLE barang (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        nama TEXT NOT NULL,
+        kategori TEXT NOT NULL,
+        harga INTEGER NOT NULL,
+        gambar_path TEXT NULL,
+        stok INTEGER NOT NULL DEFAULT 0,
+        stok_minimal INTEGER NOT NULL DEFAULT 5,
+        kelola_stok INTEGER NOT NULL DEFAULT 1,
+        is_synced INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL DEFAULT (strftime('%s', CURRENT_TIMESTAMP)),
+        updated_at INTEGER NOT NULL DEFAULT (strftime('%s', CURRENT_TIMESTAMP))
+      );
+      CREATE TABLE transaksi (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        total_harga INTEGER NOT NULL,
+        tanggal_transaksi INTEGER NOT NULL DEFAULT (strftime('%s', CURRENT_TIMESTAMP)),
+        is_synced INTEGER NOT NULL DEFAULT 0,
+        subtotal INTEGER NULL,
+        pajak INTEGER NULL,
+        persentase_pajak REAL NULL,
+        metode_pembayaran TEXT NULL,
+        nominal_bayar INTEGER NULL,
+        kembalian INTEGER NULL,
+        nama_kasir TEXT NULL,
+        status TEXT NOT NULL DEFAULT 'selesai',
+        dibatalkan_pada INTEGER NULL
+      );
+      CREATE TABLE detail_transaksi (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        id_transaksi INTEGER NOT NULL REFERENCES transaksi(id),
+        id_barang INTEGER NOT NULL,
+        nama_barang TEXT NULL,
+        kuantitas INTEGER NOT NULL,
+        harga_satuan INTEGER NOT NULL,
+        subtotal INTEGER NOT NULL
+      );
+      CREATE TABLE kategori (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        nama TEXT NOT NULL
+      );
+      CREATE TABLE deleted_barang (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        barang_id INTEGER NOT NULL,
+        deleted_at INTEGER NOT NULL DEFAULT (strftime('%s', CURRENT_TIMESTAMP))
+      );
+      INSERT INTO kategori (id, nama) VALUES (1, 'Minuman');
+      INSERT INTO barang (id, nama, kategori, harga, stok, is_synced)
+        VALUES (1, 'Matcha', 'Minuman', 18000, 10, 1);
+      INSERT INTO transaksi (id, total_harga, is_synced, status)
+        VALUES (5, 36000, 1, 'selesai');
+      INSERT INTO detail_transaksi (id_transaksi, id_barang, nama_barang, kuantitas, harga_satuan, subtotal)
+        VALUES (5, 1, 'Matcha', 2, 18000, 36000);
+      PRAGMA user_version = 6;
+    ''');
+    raw.dispose();
+
+    final migrated = AppDatabase(NativeDatabase(file));
+    addTearDown(migrated.close);
+
+    final uuidPattern = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+    );
+
+    final kat = await migrated.getAllKategori();
+    expect(kat.single.syncId, matches(uuidPattern));
+    expect(kat.single.updatedAt, isNotNull);
+
+    final barangLama =
+        await (migrated.select(migrated.barang)..where((b) => b.id.equals(1)))
+            .getSingle();
+    expect(barangLama.syncId, matches(uuidPattern));
+    expect(barangLama.isSynced, isTrue);
+
+    final trxLama = await migrated.getTransaksiById(5);
+    expect(trxLama!.syncId, matches(uuidPattern));
+    expect(trxLama.updatedAt, isNotNull);
+
+    // Edit barang otomatis menandai isSynced = false.
+    await migrated.updateBarang(barangLama.copyWith(harga: 20000));
+    final barangUpdated =
+        await (migrated.select(migrated.barang)..where((b) => b.id.equals(1)))
+            .getSingle();
+    expect(barangUpdated.isSynced, isFalse);
+    expect(barangUpdated.syncId, barangLama.syncId);
+
+    // Batalkan transaksi menandai transaksi & barang (restock) sebagai unsynced.
+    await migrated.markBarangAsSyncedBySyncIds([barangLama.syncId!]);
+    final okCancel = await migrated.batalkanTransaksi(5, kembalikanStok: true);
+    expect(okCancel, isTrue);
+    final trxAfterCancel = await migrated.getTransaksiById(5);
+    expect(trxAfterCancel!.isSynced, isFalse);
+    final barangAfterRestock =
+        await (migrated.select(migrated.barang)..where((b) => b.id.equals(1)))
+            .getSingle();
+    expect(barangAfterRestock.stok, 12);
+    expect(barangAfterRestock.isSynced, isFalse);
+
+    // Hapus barang mencatat syncId pada tabel deleted_barang.
+    await migrated.deleteBarang(barangAfterRestock);
+    final deleted = await migrated.getDeletedBarangEntries();
+    expect(deleted, hasLength(1));
+    expect(deleted.single.syncId, barangLama.syncId);
+  });
 }

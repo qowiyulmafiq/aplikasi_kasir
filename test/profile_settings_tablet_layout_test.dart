@@ -88,7 +88,10 @@ void main() {
       const SystemSettingsScreen(),
       size: const Size(1280, 800),
     );
-    await tester.tap(find.text('Sinkronisasi Google Sheets'));
+    final sheetsTile = find.text('Sinkronisasi Google Sheets');
+    await tester.ensureVisible(sheetsTile);
+    await tester.pumpAndSettle();
+    await tester.tap(sheetsTile);
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.byType(GoogleSheetsSyncDialog), findsOneWidget);
@@ -102,12 +105,9 @@ void main() {
       const SystemSettingsScreen(),
       size: const Size(400, 800),
     );
-    await tester.drag(
-      find.byType(SingleChildScrollView),
-      const Offset(0, -300),
-    );
+    await tester.ensureVisible(sheetsTile);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sinkronisasi Google Sheets'));
+    await tester.tap(sheetsTile);
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
     expect(find.byType(GoogleSheetsSyncDialog), findsOneWidget);
