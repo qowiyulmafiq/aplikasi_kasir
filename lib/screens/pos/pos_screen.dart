@@ -130,9 +130,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       children: [
           // AREA SEARCH BAR & FILTER BUTTON
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.sm,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.xs,
             ),
             child: Row(
               children: [
@@ -208,6 +210,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             ),
           ),
 
+          const SizedBox(height: AppSpacing.xs),
           const Divider(height: 1),
 
           // AREA GRID PRODUK KATALOG

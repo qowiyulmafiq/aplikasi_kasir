@@ -53,6 +53,24 @@ void main() {
     );
     expect(invalidUrl.success, isFalse);
 
+    // Wajib HTTPS untuk host non-lokal (cegah kebocoran Bearer token via HTTP)
+    final cleartextRemote = await service.testConnection(
+      workerUrl: 'http://kasir-kulo-sync.test.workers.dev',
+      apiToken: 'secret-ok',
+    );
+    expect(cleartextRemote.success, isFalse);
+    expect(cleartextRemote.message, contains('https://'));
+
+    // Loopback lokal tetap diizinkan untuk pengujian lokal
+    expect(
+      CloudflareSyncService.normalizeWorkerUrl('http://127.0.0.1:8787/'),
+      'http://127.0.0.1:8787',
+    );
+    expect(
+      CloudflareSyncService.normalizeWorkerUrl('http://localhost:8787'),
+      'http://localhost:8787',
+    );
+
     final unauthorized = await service.testConnection(
       workerUrl: 'https://kasir-kulo-sync.test.workers.dev/',
       apiToken: 'salah',

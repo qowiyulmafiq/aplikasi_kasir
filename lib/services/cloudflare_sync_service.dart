@@ -42,17 +42,28 @@ class CloudflareSyncService {
 
   const CloudflareSyncService({http.Client? client}) : _client = client;
 
-  /// Normalisasi URL Worker (hapus spasi & slash akhir) dan validasi http/https.
+  static const Set<String> _localHttpHosts = {
+    'localhost',
+    '127.0.0.1',
+    '::1',
+    '10.0.2.2',
+  };
+
+  /// Normalisasi URL Worker (hapus spasi & slash akhir) dan wajibkan `https://`
+  /// (kecuali host loopback lokal saat pengembangan).
   static String? normalizeWorkerUrl(String raw) {
     final trimmed = raw.trim().replaceAll(RegExp(r'/+$'), '');
     if (trimmed.isEmpty) return null;
     final uri = Uri.tryParse(trimmed);
-    if (uri == null ||
-        !(uri.scheme == 'https' || uri.scheme == 'http') ||
-        uri.host.isEmpty) {
+    if (uri == null || uri.host.isEmpty) {
       return null;
     }
-    return trimmed;
+    if (uri.scheme == 'https') return trimmed;
+    if (uri.scheme == 'http' &&
+        _localHttpHosts.contains(uri.host.toLowerCase())) {
+      return trimmed;
+    }
+    return null;
   }
 
   /// Normalisasi Store ID (kosong menjadi `'default'`).
@@ -86,7 +97,7 @@ class CloudflareSyncService {
     if (baseUrl == null) {
       return const CloudflareSyncResult(
         success: false,
-        message: 'URL Worker tidak valid. Gunakan awalan https://',
+        message: 'URL Worker tidak valid. Wajib menggunakan awalan https://',
       );
     }
     final token = apiToken.trim();
@@ -159,7 +170,7 @@ class CloudflareSyncService {
     if (baseUrl == null) {
       return const CloudflareSyncResult(
         success: false,
-        message: 'URL Worker tidak valid. Gunakan awalan https://',
+        message: 'URL Worker tidak valid. Wajib menggunakan awalan https://',
       );
     }
     final token = apiToken.trim();

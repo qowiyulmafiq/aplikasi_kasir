@@ -102,9 +102,11 @@ class InventoryScreen extends ConsumerWidget {
         children: [
           // AREA SEARCH BAR & FILTER BUTTON
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.sm,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.xs,
             ),
             child: Row(
               children: [
@@ -185,6 +187,7 @@ class InventoryScreen extends ConsumerWidget {
             ),
           ),
 
+          const SizedBox(height: AppSpacing.xs),
           const Divider(height: 1),
 
           // AREA GRID VIEW

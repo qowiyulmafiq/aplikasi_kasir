@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/theme/app_theme.dart';
+
 part 'system_settings_provider.g.dart';
 
 class SystemSettings {
   final String themeMode; // 'system', 'light', 'dark'
+  final String themeColor; // AppThemePreset.id ('navy', 'sage', ...)
   final String posLayoutMode; // 'grid', 'list'
   final bool showItemImage;
   final bool cashierMode;
@@ -15,6 +18,7 @@ class SystemSettings {
 
   SystemSettings({
     this.themeMode = 'system',
+    this.themeColor = 'navy',
     this.posLayoutMode = 'grid',
     this.showItemImage = true,
     this.cashierMode = false,
@@ -22,6 +26,8 @@ class SystemSettings {
     this.lastBackupAt,
     this.isLoaded = false,
   });
+
+  AppThemePreset get themePreset => AppThemePreset.fromId(themeColor);
 
   ThemeMode get flutterThemeMode {
     switch (themeMode) {
@@ -37,6 +43,7 @@ class SystemSettings {
 
   SystemSettings copyWith({
     String? themeMode,
+    String? themeColor,
     String? posLayoutMode,
     bool? showItemImage,
     bool? cashierMode,
@@ -46,6 +53,7 @@ class SystemSettings {
   }) {
     return SystemSettings(
       themeMode: themeMode ?? this.themeMode,
+      themeColor: themeColor ?? this.themeColor,
       posLayoutMode: posLayoutMode ?? this.posLayoutMode,
       showItemImage: showItemImage ?? this.showItemImage,
       cashierMode: cashierMode ?? this.cashierMode,
@@ -73,6 +81,7 @@ class SystemSettingsNotifier extends _$SystemSettingsNotifier {
       final rawLastBackup = _prefs!.getString('lastBackupAt');
       state = SystemSettings(
         themeMode: _prefs!.getString('themeMode') ?? state.themeMode,
+        themeColor: _prefs!.getString('themeColor') ?? state.themeColor,
         posLayoutMode: _prefs!.getString('posLayoutMode') ?? state.posLayoutMode,
         showItemImage: _prefs!.getBool('showItemImage') ?? state.showItemImage,
         cashierMode: _prefs!.getBool('cashierMode') ?? state.cashierMode,
@@ -89,6 +98,7 @@ class SystemSettingsNotifier extends _$SystemSettingsNotifier {
 
   void updateSettings({
     String? themeMode,
+    String? themeColor,
     String? posLayoutMode,
     bool? showItemImage,
     bool? cashierMode,
@@ -97,6 +107,7 @@ class SystemSettingsNotifier extends _$SystemSettingsNotifier {
   }) {
     state = state.copyWith(
       themeMode: themeMode,
+      themeColor: themeColor,
       posLayoutMode: posLayoutMode,
       showItemImage: showItemImage,
       cashierMode: cashierMode,
@@ -109,6 +120,7 @@ class SystemSettingsNotifier extends _$SystemSettingsNotifier {
   void _saveToPrefs() {
     if (_prefs == null) return;
     _prefs!.setString('themeMode', state.themeMode);
+    _prefs!.setString('themeColor', state.themeColor);
     _prefs!.setString('posLayoutMode', state.posLayoutMode);
     _prefs!.setBool('showItemImage', state.showItemImage);
     _prefs!.setBool('cashierMode', state.cashierMode);

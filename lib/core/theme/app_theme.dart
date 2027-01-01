@@ -163,6 +163,67 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   }
 }
 
+/// Preset warna tema kurasi dengan saturasi lembut & kontras WCAG AA/AAA
+/// untuk kenyamanan pemakaian kasir jangka panjang (mode Terang & Gelap).
+enum AppThemePreset {
+  navy(
+    id: 'navy',
+    label: 'Navy',
+    seedColor: Color(0xFF12263A),
+    variant: DynamicSchemeVariant.tonalSpot,
+  ),
+  sage(
+    id: 'sage',
+    label: 'Sage',
+    seedColor: Color(0xFF2E6B4E),
+    variant: DynamicSchemeVariant.tonalSpot,
+  ),
+  teal(
+    id: 'teal',
+    label: 'Teal',
+    seedColor: Color(0xFF1B6B73),
+    variant: DynamicSchemeVariant.tonalSpot,
+  ),
+  coffee(
+    id: 'coffee',
+    label: 'Kopi',
+    seedColor: Color(0xFF7A4E32),
+    variant: DynamicSchemeVariant.tonalSpot,
+  ),
+  indigo(
+    id: 'indigo',
+    label: 'Indigo',
+    seedColor: Color(0xFF3A549C),
+    variant: DynamicSchemeVariant.tonalSpot,
+  ),
+  graphite(
+    id: 'graphite',
+    label: 'Grafit',
+    seedColor: Color(0xFF4A5568),
+    variant: DynamicSchemeVariant.neutral,
+  );
+
+  const AppThemePreset({
+    required this.id,
+    required this.label,
+    required this.seedColor,
+    required this.variant,
+  });
+
+  final String id;
+  final String label;
+  final Color seedColor;
+  final DynamicSchemeVariant variant;
+
+  static AppThemePreset fromId(String? id) {
+    if (id == null || id.isEmpty) return AppThemePreset.navy;
+    for (final preset in AppThemePreset.values) {
+      if (preset.id == id) return preset;
+    }
+    return AppThemePreset.navy;
+  }
+}
+
 class AppTheme {
   /// Deep Navy brand color extracted from `assets/icon/app_icon.jpeg`.
   static const Color primaryColor = Color(0xFF12263A);
@@ -233,6 +294,21 @@ class AppTheme {
     outlineVariant: const Color(0xFF294054),
   );
 
+  static ColorScheme colorSchemeFor({
+    required AppThemePreset preset,
+    required Brightness brightness,
+  }) {
+    final isDark = brightness == Brightness.dark;
+    if (preset == AppThemePreset.navy) {
+      return isDark ? _darkColorScheme : _lightColorScheme;
+    }
+    return ColorScheme.fromSeed(
+      seedColor: preset.seedColor,
+      brightness: brightness,
+      dynamicSchemeVariant: preset.variant,
+    );
+  }
+
   static ThemeData get lightTheme => buildTheme(brightness: Brightness.light);
 
   static ThemeData get darkTheme => buildTheme(brightness: Brightness.dark);
@@ -241,10 +317,11 @@ class AppTheme {
   /// unit/widget tests where runtime font fetching is disabled.
   static ThemeData buildTheme({
     required Brightness brightness,
+    AppThemePreset preset = AppThemePreset.navy,
     bool useGoogleFonts = true,
   }) {
     final isDark = brightness == Brightness.dark;
-    final scheme = isDark ? _darkColorScheme : _lightColorScheme;
+    final scheme = colorSchemeFor(preset: preset, brightness: brightness);
     final semantic = isDark ? AppSemanticColors.dark : AppSemanticColors.light;
     final cardSurface =
         isDark ? scheme.surfaceContainerLow : scheme.surfaceContainerLowest;

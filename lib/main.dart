@@ -26,8 +26,14 @@ class PosApp extends ConsumerWidget {
         Locale('en', 'US'),
       ],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
+      theme: AppTheme.buildTheme(
+        brightness: Brightness.light,
+        preset: settings.themePreset,
+      ),
+      darkTheme: AppTheme.buildTheme(
+        brightness: Brightness.dark,
+        preset: settings.themePreset,
+      ),
       themeMode: settings.flutterThemeMode,
       routerConfig: appRouter,
       builder: (context, child) => CashierOrientationController(

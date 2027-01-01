@@ -45,51 +45,97 @@ class SystemSettingsScreen extends ConsumerWidget {
           const SectionHeader(title: 'Tema Aplikasi'),
           Card(
             margin: const EdgeInsets.only(bottom: 24),
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Mode Gelap / Terang',
-                    style: Theme.of(context).textTheme.titleMedium,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Mode Gelap / Terang',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Pilih tema tampilan aplikasi yang nyaman untuk mata Anda.',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<String>(
+                          segments: const [
+                            ButtonSegment(
+                              value: 'system',
+                              label: Text('Sistem'),
+                              icon: Icon(Icons.settings_suggest),
+                            ),
+                            ButtonSegment(
+                              value: 'light',
+                              label: Text('Terang'),
+                              icon: Icon(Icons.light_mode),
+                            ),
+                            ButtonSegment(
+                              value: 'dark',
+                              label: Text('Gelap'),
+                              icon: Icon(Icons.dark_mode),
+                            ),
+                          ],
+                          selected: {settings.themeMode},
+                          onSelectionChanged: (Set<String> newSelection) {
+                            notifier.updateSettings(
+                                themeMode: newSelection.first);
+                          },
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Pilih tema tampilan aplikasi yang nyaman untuk mata Anda.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                ),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Warna Tema',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Preset warna berkontras tinggi yang nyaman di mode terang & gelap.',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.sm,
+                        children: AppThemePreset.values.map((preset) {
+                          final isSelected = settings.themePreset == preset;
+                          return _ThemeColorChip(
+                            preset: preset,
+                            selected: isSelected,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              notifier.updateSettings(themeColor: preset.id);
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(
-                          value: 'system',
-                          label: Text('Sistem'),
-                          icon: Icon(Icons.settings_suggest),
-                        ),
-                        ButtonSegment(
-                          value: 'light',
-                          label: Text('Terang'),
-                          icon: Icon(Icons.light_mode),
-                        ),
-                        ButtonSegment(
-                          value: 'dark',
-                          label: Text('Gelap'),
-                          icon: Icon(Icons.dark_mode),
-                        ),
-                      ],
-                      selected: {settings.themeMode},
-                      onSelectionChanged: (Set<String> newSelection) {
-                        notifier.updateSettings(themeMode: newSelection.first);
-                      },
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
 
@@ -970,6 +1016,90 @@ class _RestoreConfirmDialogState extends ConsumerState<_RestoreConfirmDialog> {
                       label: Text(_restoring ? 'Memulihkan...' : 'Pulihkan'),
                     ),
                   ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeColorChip extends StatelessWidget {
+  const _ThemeColorChip({
+    required this.preset,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppThemePreset preset;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final previewScheme = AppTheme.colorSchemeFor(
+      preset: preset,
+      brightness: theme.brightness,
+    );
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Warna tema ${preset.label}',
+      child: Material(
+        color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: BorderSide(
+            color: selected ? scheme.primary : scheme.outlineVariant,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('themeColorChip_${preset.id}'),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: previewScheme.primary,
+                    border: Border.all(
+                      color: previewScheme.primaryContainer,
+                      width: 2.5,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: selected
+                      ? Icon(
+                          Icons.check,
+                          size: 14,
+                          color: previewScheme.onPrimary,
+                        )
+                      : null,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  preset.label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: selected
+                        ? scheme.onPrimaryContainer
+                        : scheme.onSurface,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
                 ),
               ],
             ),
