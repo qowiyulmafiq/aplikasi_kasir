@@ -7,7 +7,6 @@ import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/cloudflare_sync_provider.dart';
-import '../../providers/google_sheets_provider.dart';
 import '../../providers/inventory_provider.dart';
 import '../../providers/system_settings_provider.dart';
 import '../../services/excel_import_service.dart';
@@ -43,9 +42,6 @@ class InventoryScreen extends ConsumerWidget {
     final isCloudflareSyncing = ref.watch(
       cloudflareSyncProvider.select((s) => s.isSyncing),
     );
-    final hasSheetsUrl = ref.watch(
-      googleSheetsSyncProvider.select((s) => s.webAppUrl.trim().isNotEmpty),
-    );
 
     return Scaffold(
       appBar: AppBar(
@@ -72,13 +68,6 @@ class InventoryScreen extends ConsumerWidget {
               onPressed: isCloudflareSyncing
                   ? null
                   : () => _handleCloudflareQuickSync(context, ref),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-          ] else if (hasSheetsUrl) ...[
-            IconButton(
-              icon: Icon(Icons.sync_alt, color: semantic.success),
-              tooltip: 'Sync Google Sheets',
-              onPressed: () => _handleQuickSync(context, ref),
             ),
             const SizedBox(width: AppSpacing.sm),
           ],
@@ -460,46 +449,5 @@ class InventoryScreen extends ConsumerWidget {
           backgroundColor: result.success ? semantic.success : scheme.error,
         ),
       );
-  }
-
-  Future<void> _handleQuickSync(BuildContext context, WidgetRef ref) async {
-    final scheme = Theme.of(context).colorScheme;
-    final semantic = AppSemanticColors.of(context);
-    final syncState = ref.read(googleSheetsSyncProvider);
-    if (syncState.webAppUrl.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'URL Google Sheets belum diatur. Silakan atur di menu Pengaturan -> Sistem & Tampilan.',
-            style: TextStyle(color: semantic.onWarning),
-          ),
-          backgroundColor: semantic.warning,
-        ),
-      );
-      return;
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Menyinkronkan data dengan Google Sheets...'),
-        duration: Duration(seconds: 2),
-      ),
-    );
-
-    final result = await ref.read(googleSheetsSyncProvider.notifier).syncNow();
-
-    if (!context.mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          result.message,
-          style: TextStyle(
-            color: result.success ? semantic.onSuccess : scheme.onError,
-          ),
-        ),
-        backgroundColor: result.success ? semantic.success : scheme.error,
-      ),
-    );
   }
 }

@@ -344,84 +344,11 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  // Google Sheets Sync Helpers
-  Future<List<int>> getDeletedBarangIds() async {
-    final list = await select(deletedBarang).get();
-    return list.map((e) => e.barangId).toList();
-  }
-
-  Future<void> clearDeletedBarang(List<int> barangIds) async {
-    if (barangIds.isEmpty) return;
-    await (delete(deletedBarang)..where((d) => d.barangId.isIn(barangIds))).go();
-  }
+  // --- Cloudflare D1 Sync Helpers ---
 
   Future<List<BarangData>> getUnsyncedBarang() {
     return (select(barang)..where((b) => b.isSynced.equals(false))).get();
   }
-
-  Future<void> markBarangAsSynced(List<int> ids) async {
-    if (ids.isEmpty) return;
-    await (update(barang)..where((b) => b.id.isIn(ids)))
-        .write(const BarangCompanion(isSynced: Value(true)));
-  }
-
-  Future<void> upsertBarangFromSync(List<BarangCompanion> items) async {
-    await transaction(() async {
-      final existingCategories = (await select(kategori).get()).map((k) => k.nama.toLowerCase()).toSet();
-      
-      final existingList = await select(barang).get();
-      final Map<int, BarangData> idMap = {for (final b in existingList) b.id: b};
-      final Map<String, BarangData> nameMap = {for (final b in existingList) b.nama.toLowerCase().trim(): b};
-
-      for (final companion in items) {
-        final categoryName = companion.kategori.value.trim();
-        if (categoryName.isNotEmpty && !existingCategories.contains(categoryName.toLowerCase())) {
-          await into(kategori).insert(
-            KategoriCompanion.insert(
-              nama: categoryName,
-              syncId: Value(generateSyncId()),
-              updatedAt: Value(DateTime.now().toUtc()),
-            ),
-          );
-          existingCategories.add(categoryName.toLowerCase());
-        }
-
-        BarangData? existing;
-        if (companion.id.present && companion.id.value > 0) {
-          existing = idMap[companion.id.value];
-        }
-        existing ??= nameMap[companion.nama.value.toLowerCase().trim()];
-
-        final targetItem = existing;
-        if (targetItem != null) {
-          await (update(barang)..where((b) => b.id.equals(targetItem.id))).write(
-            companion.copyWith(
-              id: Value(targetItem.id),
-              isSynced: const Value(true),
-              updatedAt: Value(DateTime.now().toUtc()),
-            ),
-          );
-        } else {
-          final insertedId = await into(barang).insert(
-            companion.copyWith(
-              syncId: (!companion.syncId.present ||
-                      (companion.syncId.value ?? '').isEmpty)
-                  ? Value(generateSyncId())
-                  : companion.syncId,
-              isSynced: const Value(true),
-              createdAt: Value(DateTime.now().toUtc()),
-              updatedAt: Value(DateTime.now().toUtc()),
-            ),
-          );
-          final newRecord = await (select(barang)..where((b) => b.id.equals(insertedId))).getSingle();
-          idMap[newRecord.id] = newRecord;
-          nameMap[newRecord.nama.toLowerCase().trim()] = newRecord;
-        }
-      }
-    });
-  }
-
-  // --- Cloudflare D1 Sync Helpers ---
 
   Future<List<TransaksiData>> getUnsyncedTransaksi() {
     return (select(transaksi)..where((t) => t.isSynced.equals(false))).get();

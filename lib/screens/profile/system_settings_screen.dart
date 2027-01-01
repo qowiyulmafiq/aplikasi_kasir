@@ -7,10 +7,11 @@ import '../../providers/cart_provider.dart';
 import '../../providers/cloudflare_sync_provider.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/system_settings_provider.dart';
+import '../../providers/user_profile_provider.dart';
+import '../../services/cache_cleanup_service.dart';
 import '../../services/database_backup_service.dart';
 import '../../utils/date_formatter.dart';
 import '../../widgets/cloudflare_sync_dialog.dart';
-import '../../widgets/google_sheets_sync_dialog.dart';
 import '../../widgets/section_header.dart';
 
 class SystemSettingsScreen extends ConsumerWidget {
@@ -215,20 +216,6 @@ class SystemSettingsScreen extends ConsumerWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: semantic.successContainer,
-                    child: Icon(
-                      Icons.sync_alt,
-                      color: semantic.onSuccessContainer,
-                    ),
-                  ),
-                  title: const Text('Sinkronisasi Google Sheets'),
-                  subtitle: const Text('Sinkronkan barang ke Google Spreadsheet'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => GoogleSheetsSyncDialog.show(context),
-                ),
-                const Divider(height: 1),
-                ListTile(
                   key: const ValueKey('systemBackupTile'),
                   leading: CircleAvatar(
                     backgroundColor:
@@ -264,6 +251,7 @@ class SystemSettingsScreen extends ConsumerWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
+                  key: const ValueKey('systemClearCacheTile'),
                   leading: CircleAvatar(
                     backgroundColor:
                         Theme.of(context).colorScheme.errorContainer,
@@ -271,13 +259,10 @@ class SystemSettingsScreen extends ConsumerWidget {
                         color: Theme.of(context).colorScheme.onErrorContainer),
                   ),
                   title: const Text('Bersihkan Cache'),
-                  subtitle: const Text('Hapus file sementara aplikasi'),
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text('Cache berhasil dibersihkan!')),
-                    );
-                  },
+                  subtitle: const Text(
+                    'Hapus file sementara & foto produk tidak terpakai',
+                  ),
+                  onTap: () => _handleClearCache(context, ref),
                 ),
               ],
             ),
@@ -390,6 +375,54 @@ class SystemSettingsScreen extends ConsumerWidget {
           backgroundColor: semantic.success,
         ),
       );
+  }
+
+  Future<void> _handleClearCache(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final semantic = AppSemanticColors.of(context);
+
+    try {
+      final db = ref.read(appDatabaseProvider);
+      final avatarPath = ref.read(userProfileNotifierProvider).avatarPath;
+      final service = ref.read(cacheCleanupServiceProvider);
+      final result = await service.clearCache(
+        db: db,
+        activeAvatarPath: avatarPath,
+      );
+      PaintingBinding.instance.imageCache.clear();
+
+      if (!context.mounted) return;
+      HapticFeedback.lightImpact();
+
+      final sizeText =
+          DatabaseBackupService.formatFileSize(result.freedBytes);
+      final message = result.deletedFiles > 0
+          ? 'Cache dibersihkan: ${result.deletedFiles} file dihapus ($sizeText).'
+          : 'Cache sudah bersih (tidak ada file sementara).';
+
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(message, style: TextStyle(color: semantic.onSuccess)),
+            backgroundColor: semantic.success,
+          ),
+        );
+    } catch (e) {
+      if (!context.mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Gagal membersihkan cache: $e',
+              style: TextStyle(color: scheme.onError),
+            ),
+            backgroundColor: scheme.error,
+          ),
+        );
+    }
   }
 }
 

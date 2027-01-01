@@ -6,7 +6,7 @@ import 'package:pos_mobile_app/screens/profile/operational_settings_screen.dart'
 import 'package:pos_mobile_app/screens/profile/printer_settings_screen.dart';
 import 'package:pos_mobile_app/screens/profile/profile_screen.dart';
 import 'package:pos_mobile_app/screens/profile/system_settings_screen.dart';
-import 'package:pos_mobile_app/widgets/google_sheets_sync_dialog.dart';
+import 'package:pos_mobile_app/widgets/cloudflare_sync_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -67,7 +67,7 @@ void main() {
     for (final (screen, anchor) in [
       (const OperationalSettingsScreen(), 'Pajak Transaksi (PPN / PB1)'),
       (const PrinterSettingsScreen(), 'Cari Printer Bluetooth'),
-      (const SystemSettingsScreen(), 'Sinkronisasi Google Sheets'),
+      (const SystemSettingsScreen(), 'Sinkronisasi Cloudflare D1'),
     ]) {
       await pumpScreen(tester, screen, size: const Size(1280, 800));
 
@@ -81,20 +81,20 @@ void main() {
     }
   });
 
-  testWidgets('GoogleSheetsSyncDialog opens as Dialog on tablet and BottomSheet on phone',
+  testWidgets('CloudflareSyncDialog opens as Dialog on tablet and BottomSheet on phone',
       (tester) async {
     await pumpScreen(
       tester,
       const SystemSettingsScreen(),
       size: const Size(1280, 800),
     );
-    final sheetsTile = find.text('Sinkronisasi Google Sheets');
-    await tester.ensureVisible(sheetsTile);
+    final cfTile = find.byKey(const ValueKey('systemCloudflareSyncTile'));
+    await tester.ensureVisible(cfTile);
     await tester.pumpAndSettle();
-    await tester.tap(sheetsTile);
+    await tester.tap(cfTile);
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
-    expect(find.byType(GoogleSheetsSyncDialog), findsOneWidget);
+    expect(find.byType(CloudflareSyncDialog), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
@@ -105,12 +105,12 @@ void main() {
       const SystemSettingsScreen(),
       size: const Size(400, 800),
     );
-    await tester.ensureVisible(sheetsTile);
+    await tester.ensureVisible(cfTile);
     await tester.pumpAndSettle();
-    await tester.tap(sheetsTile);
+    await tester.tap(cfTile);
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
-    expect(find.byType(GoogleSheetsSyncDialog), findsOneWidget);
+    expect(find.byType(CloudflareSyncDialog), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
