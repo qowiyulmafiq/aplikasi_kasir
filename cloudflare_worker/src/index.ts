@@ -58,14 +58,12 @@ interface PushPayload {
 }
 
 const MAX_BATCH_ITEMS = 500;
+const MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
+const MAX_STATEMENTS = 1000;
 const STORE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 
 export default {
   async fetch(request: Request, env: SyncEnv): Promise<Response> {
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: corsHeaders() });
-    }
-
     const authError = await verifyBearerAuth(request, env);
     if (authError) return authError;
 
@@ -99,20 +97,12 @@ export default {
   },
 };
 
-function corsHeaders(): HeadersInit {
-  return {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-  };
-}
-
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      ...corsHeaders(),
+      'Cache-Control': 'no-store',
     },
   });
 }
@@ -175,9 +165,24 @@ async function handleHealth(env: SyncEnv): Promise<Response> {
 }
 
 async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
+  const declaredLen = Number(request.headers.get('Content-Length') ?? '0');
+  if (Number.isFinite(declaredLen) && declaredLen > MAX_BODY_BYTES) {
+    return jsonResponse(
+      { ok: false, error: 'Ukuran payload melebihi batas maksimal 1 MB.' },
+      413,
+    );
+  }
+
   let payload: PushPayload;
   try {
-    payload = (await request.json()) as PushPayload;
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+      return jsonResponse(
+        { ok: false, error: 'Ukuran payload melebihi batas maksimal 1 MB.' },
+        413,
+      );
+    }
+    payload = JSON.parse(rawBody) as PushPayload;
   } catch {
     return jsonResponse({ ok: false, error: 'Body JSON tidak valid.' }, 400);
   }
@@ -363,10 +368,26 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
     );
 
     if (Array.isArray(t.details) && t.details.length > 0) {
+      if (statements.length + 1 + t.details.length > MAX_STATEMENTS) {
+        return jsonResponse(
+          {
+            ok: false,
+            error: `Jumlah operasi melebihi batas ${MAX_STATEMENTS} per batch sync.`,
+          },
+          400,
+        );
+      }
       statements.push(
         db
-          .prepare('DELETE FROM detail_transaksi WHERE transaksi_sync_id = ?')
-          .bind(syncId),
+          .prepare(
+            `DELETE FROM detail_transaksi
+             WHERE transaksi_sync_id = ?
+               AND EXISTS (
+                 SELECT 1 FROM transaksi
+                 WHERE sync_id = ? AND store_id = ?
+               )`,
+          )
+          .bind(syncId, syncId, storeId),
       );
       for (const d of t.details) {
         if (
@@ -390,7 +411,11 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
                  transaksi_sync_id, barang_sync_id, id_barang_lokal,
                  nama_barang, kuantitas, harga_satuan, subtotal
                )
-               VALUES (?, ?, ?, ?, ?, ?, ?)`,
+               SELECT ?, ?, ?, ?, ?, ?, ?
+               WHERE EXISTS (
+                 SELECT 1 FROM transaksi
+                 WHERE sync_id = ? AND store_id = ?
+               )`,
             )
             .bind(
               syncId,
@@ -400,11 +425,23 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
               d.kuantitas,
               d.hargaSatuan,
               d.subtotal,
+              syncId,
+              storeId,
             ),
         );
       }
     }
     ackTransaksi.push(syncId);
+  }
+
+  if (statements.length > MAX_STATEMENTS) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: `Jumlah operasi melebihi batas ${MAX_STATEMENTS} per batch sync.`,
+      },
+      400,
+    );
   }
 
   if (statements.length > 0) {
