@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/database/app_database.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/inventory_provider.dart';
+import '../../providers/owner_pin_provider.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/dialog_helper.dart';
 import '../../utils/image_picker_helper.dart';
@@ -29,6 +30,7 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _namaController = TextEditingController();
   final _hargaController = TextEditingController();
+  final _hargaModalController = TextEditingController();
   final _stokController = TextEditingController(text: '0');
   final _stokMinimalController = TextEditingController(text: '5');
 
@@ -48,6 +50,12 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
         widget.barangToEdit!.harga,
         withSymbol: false,
       );
+      if (widget.barangToEdit!.hargaModal != null) {
+        _hargaModalController.text = CurrencyFormatter.formatRupiah(
+          widget.barangToEdit!.hargaModal!,
+          withSymbol: false,
+        );
+      }
       _stokController.text = widget.barangToEdit!.stok.toString();
       _stokMinimalController.text = widget.barangToEdit!.stokMinimal.toString();
       _kelolaStok = widget.barangToEdit!.kelolaStok;
@@ -74,6 +82,7 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
   void dispose() {
     _namaController.dispose();
     _hargaController.dispose();
+    _hargaModalController.dispose();
     _stokController.dispose();
     _stokMinimalController.dispose();
     super.dispose();
@@ -88,6 +97,10 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
     final cleanNama = _namaController.text.trim();
     final inputHarga =
         int.parse(_hargaController.text.replaceAll(RegExp(r'[^0-9]'), ''));
+    final modalDigits =
+        _hargaModalController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    final inputHargaModal =
+        modalDigits.isEmpty ? null : int.tryParse(modalDigits);
     final inputStok = int.tryParse(_stokController.text) ?? 0;
     final inputStokMin = int.tryParse(_stokMinimalController.text) ?? 5;
 
@@ -96,6 +109,7 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
         final barangDiupdate = widget.barangToEdit!.copyWith(
           nama: cleanNama,
           harga: inputHarga,
+          hargaModal: Value(inputHargaModal),
           stok: inputStok,
           stokMinimal: inputStokMin,
           kelolaStok: _kelolaStok,
@@ -119,6 +133,7 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
           nama: cleanNama,
           kategori: _selectedKategori,
           harga: inputHarga,
+          hargaModal: Value(inputHargaModal),
           stok: Value(_kelolaStok ? inputStok : 0),
           stokMinimal: Value(inputStokMin),
           kelolaStok: Value(_kelolaStok),
@@ -153,7 +168,14 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
     }
   }
 
-  void _konfirmasiHapus() {
+  Future<void> _konfirmasiHapus() async {
+    final allowed = await verifyOwnerPinIfEnabled(
+      context,
+      ref,
+      actionLabel: 'menghapus produk ini',
+    );
+    if (!allowed || !mounted) return;
+
     final scheme = Theme.of(context).colorScheme;
     DialogHelper.showDeleteConfirm(
       context: context,
@@ -210,8 +232,10 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
       ),
       body: Form(
         key: _formKey,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20.0),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20.0),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
@@ -337,6 +361,19 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
                       return null;
                     },
                   ),
+                  const SizedBox(height: AppSpacing.md),
+                  CustomTextField(
+                    key: const ValueKey('inventoryHargaModalField'),
+                    label: 'Harga Modal / HPP (Opsional)',
+                    controller: _hargaModalController,
+                    hintText: '0',
+                    prefixText: 'Rp ',
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      const ThousandsSeparatorInputFormatter(),
+                    ],
+                  ),
                   const SizedBox(height: AppSpacing.lg),
                   Builder(
                     builder: (context) {
@@ -449,6 +486,7 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
                   if (_kelolaStok) ...[
                     const SizedBox(height: AppSpacing.md),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Expanded(
                           child: CustomTextField(
@@ -466,7 +504,7 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
                         Expanded(
                           child: CustomTextField(
                             key: const ValueKey('inventoryStokMinField'),
-                            label: 'Stok Minimal Warning',
+                            label: 'Stok Minimal',
                             controller: _stokMinimalController,
                             hintText: '5',
                             keyboardType: TextInputType.number,
@@ -528,6 +566,7 @@ class _InventoryFormScreenState extends ConsumerState<InventoryFormScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }

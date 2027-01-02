@@ -7,14 +7,17 @@ import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/cloudflare_sync_provider.dart';
+import '../../providers/database_provider.dart';
 import '../../providers/inventory_provider.dart';
 import '../../providers/system_settings_provider.dart';
 import '../../services/excel_import_service.dart';
+import '../../utils/currency_formatter.dart';
 import '../../widgets/app_choice_chip.dart';
 import '../../widgets/category_management_sheet.dart';
 import '../../widgets/category_quick_picker_sheet.dart';
 import '../../widgets/inventory_item_card.dart';
 import '../../widgets/product_grid_card.dart';
+import '../../widgets/quick_restock_dialog.dart';
 
 class InventoryScreen extends ConsumerStatefulWidget {
   const InventoryScreen({super.key});
@@ -82,6 +85,12 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           child: Divider(height: 1),
         ),
         actions: [
+          IconButton(
+            key: const ValueKey('inventoryInsightsButton'),
+            icon: const Icon(Icons.insights_outlined),
+            tooltip: 'Produk Terlaris & Stok Menipis',
+            onPressed: () => _showInsightsDialog(context, ref),
+          ),
           if (hasCloudflareSync) ...[
             IconButton(
               icon: isCloudflareSyncing
@@ -306,13 +315,18 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         const SizedBox(height: AppSpacing.sm),
                     itemBuilder: (context, index) {
                       final barang = daftarBarang[index];
-                      return InventoryItemCard(
-                        barang: barang,
-                        isGridMode: false,
-                        showImage: systemSettings.showItemImage,
-                        onTap: () {
-                          context.push('/inventory/edit', extra: barang);
-                        },
+                      return GestureDetector(
+                        onLongPress: barang.kelolaStok
+                            ? () => QuickRestockDialog.show(context, barang)
+                            : null,
+                        child: InventoryItemCard(
+                          barang: barang,
+                          isGridMode: false,
+                          showImage: systemSettings.showItemImage,
+                          onTap: () {
+                            context.push('/inventory/edit', extra: barang);
+                          },
+                        ),
                       );
                     },
                   );
@@ -327,13 +341,18 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   itemCount: daftarBarang.length,
                   itemBuilder: (context, index) {
                     final barang = daftarBarang[index];
-                    return InventoryItemCard(
-                      barang: barang,
-                      isGridMode: true,
-                      showImage: systemSettings.showItemImage,
-                      onTap: () {
-                        context.push('/inventory/edit', extra: barang);
-                      },
+                    return GestureDetector(
+                      onLongPress: barang.kelolaStok
+                          ? () => QuickRestockDialog.show(context, barang)
+                          : null,
+                      child: InventoryItemCard(
+                        barang: barang,
+                        isGridMode: true,
+                        showImage: systemSettings.showItemImage,
+                        onTap: () {
+                          context.push('/inventory/edit', extra: barang);
+                        },
+                      ),
                     );
                   },
                 );
@@ -458,6 +477,123 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         }
       }
     }
+  }
+
+  Future<void> _showInsightsDialog(BuildContext context, WidgetRef ref) async {
+    final db = ref.read(appDatabaseProvider);
+    final allBarang = await db.getAllBarang();
+    final lowStock = allBarang
+        .where((b) => b.kelolaStok && b.stok <= b.stokMinimal)
+        .toList()
+      ..sort((a, b) => a.stok.compareTo(b.stok));
+
+    final topRows = await db.customSelect(
+      '''
+      SELECT COALESCE(d.nama_barang, b.nama, '(Barang dihapus)') AS nama,
+             SUM(d.kuantitas) AS total_qty,
+             SUM(d.subtotal) AS total_sales
+      FROM detail_transaksi d
+      JOIN transaksi t ON t.id = d.id_transaksi
+      LEFT JOIN barang b ON b.id = d.id_barang
+      WHERE t.status != 'dibatalkan'
+      GROUP BY COALESCE(d.nama_barang, b.nama, '(Barang dihapus)')
+      ORDER BY total_qty DESC
+      LIMIT 5
+      ''',
+    ).get();
+
+    if (!context.mounted) return;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    await showDialog<void>(
+      context: context,
+      useRootNavigator: true,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Ringkasan Inventaris & Produk'),
+        content: SizedBox(
+          width: 400,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Produk Terlaris (Top 5)',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                if (topRows.isEmpty)
+                  Text(
+                    'Belum ada data penjualan.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  for (final row in topRows)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(row.read<String>('nama')),
+                      subtitle: Text('${row.read<int>('total_qty')} terjual'),
+                      trailing: Text(
+                        CurrencyFormatter.formatRupiah(
+                          row.read<int>('total_sales'),
+                        ),
+                        style: AppTypography.tabular(
+                          theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                const Divider(height: 24),
+                Text(
+                  'Stok Menipis / Habis (${lowStock.length})',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                if (lowStock.isEmpty)
+                  Text(
+                    'Semua stok barang dalam kondisi aman.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  for (final b in lowStock.take(8))
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(b.nama),
+                      subtitle: Text('Minimal: ${b.stokMinimal}'),
+                      trailing: TextButton(
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          QuickRestockDialog.show(context, b);
+                        },
+                        child: Text(
+                          b.stok <= 0 ? 'Habis · Isi' : 'Sisa ${b.stok} · Isi',
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _handleCloudflareQuickSync(

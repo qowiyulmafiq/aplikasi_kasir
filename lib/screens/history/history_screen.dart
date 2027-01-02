@@ -5,10 +5,13 @@ import '../../core/theme/app_theme.dart';
 import '../../data/database/app_database.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/history_provider.dart';
+import '../../providers/operational_settings_provider.dart';
+import '../../providers/owner_pin_provider.dart';
 import '../../providers/printer_settings_provider.dart';
 import '../../providers/receipt_print_provider.dart';
 import '../../providers/store_settings_provider.dart';
 import '../../services/printer/printer_device.dart';
+import '../../services/receipt_image_service.dart';
 import '../../services/sales_export_service.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/date_formatter.dart';
@@ -476,6 +479,55 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ],
               ),
             ],
+            Consumer(builder: (context, ref, _) {
+              final showGrossProfit = ref.watch(
+                operationalSettingsNotifierProvider
+                    .select((s) => s.showGrossProfit),
+              );
+              if (!showGrossProfit) return const SizedBox.shrink();
+              final profitData =
+                  ref.watch(filteredGrossProfitProvider).valueOrNull;
+              if (profitData == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: Row(
+                  key: const ValueKey('historyGrossProfitRow'),
+                  children: [
+                    Icon(
+                      Icons.trending_up,
+                      size: 16,
+                      color: semantic.success,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      'Estimasi Laba Kotor: ',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          CurrencyFormatter.formatRupiah(
+                              profitData.grossProfit),
+                          maxLines: 1,
+                          style: AppTypography.tabular(
+                            theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: profitData.grossProfit >= 0
+                                  ? semantic.success
+                                  : scheme.error,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
           ],
         ),
       ),
@@ -876,6 +928,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     TransaksiData trx, {
     required bool closeSheetAfterCancel,
   }) async {
+    final allowed = await verifyOwnerPinIfEnabled(
+      context,
+      ref,
+      actionLabel: 'membatalkan transaksi',
+    );
+    if (!allowed || !context.mounted) return;
+
     final trxId = '#TRX-${trx.id.toString().padLeft(4, '0')}';
     bool kembalikanStok = true;
 
@@ -1177,6 +1236,26 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ),
           ),
         ],
+        if (trx.catatan != null && trx.catatan!.trim().isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            child: Text(
+              'Catatan: ${trx.catatan!.trim()}',
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ),
+        ],
         const _DashedDivider(verticalPadding: AppSpacing.md),
 
         // Scrollable item list only; header & footer stay pinned.
@@ -1237,7 +1316,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const _DashedDivider(verticalPadding: AppSpacing.md),
-              if (trx.subtotal != null && (trx.pajak ?? 0) > 0) ...[
+              if (trx.subtotal != null &&
+                  ((trx.diskon ?? 0) > 0 || (trx.pajak ?? 0) > 0)) ...[
                 _buildSnapshotRow(
                   context,
                   'Subtotal',
@@ -1245,6 +1325,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   scheme,
                 ),
                 const SizedBox(height: AppSpacing.xs),
+              ],
+              if ((trx.diskon ?? 0) > 0) ...[
+                _buildSnapshotRow(
+                  context,
+                  'Diskon',
+                  '-${CurrencyFormatter.formatRupiah(trx.diskon!)}',
+                  scheme,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+              ],
+              if (trx.subtotal != null && (trx.pajak ?? 0) > 0) ...[
                 _buildSnapshotRow(
                   context,
                   trx.persentasePajak != null && trx.persentasePajak! > 0
@@ -1306,44 +1397,41 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               const SizedBox(height: AppSpacing.lg),
               Row(
                 children: [
-                  if (!isCancelled) ...[
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _showCancelDialog(
-                          context,
-                          trx,
-                          closeSheetAfterCancel: !isPane,
-                        ),
-                        icon: Icon(
-                          Icons.cancel_outlined,
-                          size: 18,
-                          color: scheme.error,
-                        ),
-                        label: Text(
-                          'Batalkan Transaksi',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: scheme.error),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppSpacing.md,
-                            horizontal: AppSpacing.md,
-                          ),
-                          side: BorderSide(color: scheme.error),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                  ],
+                  Expanded(
+                    child: _ShareReceiptPdfButton(transactionId: trx.id),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: _ReprintReceiptButton(transactionId: trx.id),
                   ),
                 ],
               ),
+              if (!isCancelled) ...[
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _showCancelDialog(
+                      context,
+                      trx,
+                      closeSheetAfterCancel: !isPane,
+                    ),
+                    icon: const Icon(Icons.cancel_outlined, size: 18),
+                    label: const Text('Batalkan Transaksi'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: scheme.error,
+                      side: BorderSide(color: scheme.error),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.md,
+                        horizontal: AppSpacing.md,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -1374,14 +1462,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: content,
       ),
-      child: content,
     );
   }
 
@@ -1523,10 +1614,85 @@ class _ReprintReceiptButtonState extends ConsumerState<_ReprintReceiptButton> {
               height: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : const Icon(Icons.print),
-      label: const Text('Cetak Struk'),
+          : const Icon(Icons.print_outlined, size: 18),
+      label: const Text(
+        'Cetak Struk',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       style: FilledButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        padding: const EdgeInsets.symmetric(
+          vertical: AppSpacing.md,
+          horizontal: AppSpacing.md,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tombol bagikan struk digital (gambar PNG) dari riwayat transaksi.
+class _ShareReceiptPdfButton extends ConsumerStatefulWidget {
+  const _ShareReceiptPdfButton({required this.transactionId});
+
+  final int transactionId;
+
+  @override
+  ConsumerState<_ShareReceiptPdfButton> createState() =>
+      _ShareReceiptPdfButtonState();
+}
+
+class _ShareReceiptPdfButtonState
+    extends ConsumerState<_ShareReceiptPdfButton> {
+  bool _busy = false;
+
+  Future<void> _share() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    try {
+      await shareTransactionReceiptImage(
+        ref: ref,
+        transactionId: widget.transactionId,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Gagal membagikan struk: $e'),
+          backgroundColor: scheme.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      key: const ValueKey('historyShareReceiptPdfButton'),
+      onPressed: _busy ? null : _share,
+      icon: _busy
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.share_outlined, size: 18),
+      label: const Text(
+        'Bagikan',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(
+          vertical: AppSpacing.md,
+          horizontal: AppSpacing.md,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),

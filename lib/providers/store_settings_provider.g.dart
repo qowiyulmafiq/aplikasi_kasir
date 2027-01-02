@@ -7,12 +7,17 @@ part of 'store_settings_provider.dart';
 // **************************************************************************
 
 String _$storeSettingsNotifierHash() =>
-    r'd6ec601f1ad721d9c9b94889d01b2610a75c7fec';
+    r'ac4eea06eb43ca47589914493705d20ef871f111';
 
-/// See also [StoreSettingsNotifier].
+/// Mengelola pengaturan toko & struk:
+/// - Identitas toko (`namaToko`, `alamat`, `telepon`, `pesanFooter`, `tampilkanNamaKasir`)
+///   disimpan di SQLite (`StoreProfiles`) agar ikut backup/restore & sinkron ke Cloudflare D1.
+/// - `ukuranKertas` (`58mm`/`80mm`) tetap disimpan di `SharedPreferences` per perangkat.
+///
+/// Copied from [StoreSettingsNotifier].
 @ProviderFor(StoreSettingsNotifier)
 final storeSettingsNotifierProvider =
-    AutoDisposeNotifierProvider<StoreSettingsNotifier, StoreSettings>.internal(
+    NotifierProvider<StoreSettingsNotifier, StoreSettings>.internal(
   StoreSettingsNotifier.new,
   name: r'storeSettingsNotifierProvider',
   debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
@@ -22,6 +27,6 @@ final storeSettingsNotifierProvider =
   allTransitiveDependencies: null,
 );
 
-typedef _$StoreSettingsNotifier = AutoDisposeNotifier<StoreSettings>;
+typedef _$StoreSettingsNotifier = Notifier<StoreSettings>;
 // ignore_for_file: type=lint
 // ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member

@@ -101,13 +101,20 @@ class ProfileScreen extends ConsumerWidget {
     final shiftButton = SizedBox(
       width: double.infinity,
       child: FilledButton.tonalIcon(
+        key: const ValueKey('profileEditShiftButton'),
         onPressed: () {
           _showEditProfileModal(context, ref);
         },
         icon: const Icon(Icons.swap_horiz),
         label: const Text('Ganti Shift / Edit Profil'),
         style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xl,
+            vertical: AppSpacing.lg,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
         ),
       ),
     );
@@ -155,6 +162,7 @@ class ProfileScreen extends ConsumerWidget {
               ),
             )
           : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 1. Header Profil (Material 3 style)
                 Padding(
@@ -178,9 +186,12 @@ class ProfileScreen extends ConsumerWidget {
                 ),
 
                 // 3. Tombol Logout / Ganti Shift
-                Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: shiftButton,
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: shiftButton,
+                  ),
                 ),
               ],
             ),
@@ -237,6 +248,8 @@ class ProfileScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xs),
               Text(
                 userProfile.peran,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: Theme.of(context).colorScheme.primary,
                     ),
@@ -244,6 +257,8 @@ class ProfileScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xs),
               Text(
                 storeSettings.namaToko,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),

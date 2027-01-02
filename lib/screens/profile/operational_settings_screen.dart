@@ -150,6 +150,30 @@ class _OperationalSettingsScreenState
                       ],
                     ),
                   ],
+                  const Divider(height: 24),
+                  SwitchListTile.adaptive(
+                    key: const ValueKey('operationalEnableDiscountSwitch'),
+                    contentPadding: EdgeInsets.zero,
+                    secondary: Icon(
+                      Icons.discount_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    title: const Text(
+                      'Diskon Transaksi',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      'Aktifkan untuk memberi potongan harga (Rp atau %) saat checkout',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                    value: settings.enableDiscount,
+                    onChanged: (val) {
+                      notifier.updateSettings(enableDiscount: val);
+                    },
+                  ),
                 ],
               ),
             ),
@@ -272,6 +296,37 @@ class _OperationalSettingsScreenState
                     onTap: () => context.push('/profile/printer-settings'),
                   ),
                 ],
+              ),
+            ),
+          ),
+
+          // 4. LAPORAN & LABA KOTOR
+          const SectionHeader(title: 'Laporan & Keuangan'),
+          Card(
+            margin: const EdgeInsets.only(bottom: 24),
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: SwitchListTile.adaptive(
+                key: const ValueKey('operationalShowGrossProfitSwitch'),
+                contentPadding: EdgeInsets.zero,
+                secondary: Icon(
+                  Icons.trending_up,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                title: const Text(
+                  'Tampilkan Estimasi Laba Kotor',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  'Menampilkan ringkasan estimasi laba kotor (dari harga modal/HPP) di halaman Riwayat',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+                value: settings.showGrossProfit,
+                onChanged: (val) {
+                  notifier.updateSettings(showGrossProfit: val);
+                },
               ),
             ),
           ),

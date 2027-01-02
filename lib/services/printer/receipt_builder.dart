@@ -45,12 +45,14 @@ class ReceiptData {
   final String? namaKasir;
   final List<ReceiptItem> items;
   final int subtotal;
+  final int diskon;
   final int pajak;
   final double persentasePajak;
   final int total;
   final String? metodePembayaran;
   final int? nominalBayar;
   final int? kembalian;
+  final String? catatan;
   final ReceiptPaperSize paperSize;
 
   const ReceiptData({
@@ -64,12 +66,14 @@ class ReceiptData {
     this.namaKasir,
     required this.items,
     required this.subtotal,
+    this.diskon = 0,
     required this.pajak,
     this.persentasePajak = 0,
     required this.total,
     this.metodePembayaran,
     this.nominalBayar,
     this.kembalian,
+    this.catatan,
     this.paperSize = ReceiptPaperSize.mm58,
   });
 
@@ -82,12 +86,14 @@ class ReceiptData {
     required DateTime tanggal,
     required int totalHarga,
     int? subtotal,
+    int? diskon,
     int? pajak,
     double? persentasePajak,
     String? metodePembayaran,
     int? nominalBayar,
     int? kembalian,
     String? namaKasir,
+    String? catatan,
     required List<ReceiptItem> items,
     required String namaToko,
     String alamat = '',
@@ -112,12 +118,14 @@ class ReceiptData {
       namaKasir: namaKasir,
       items: items,
       subtotal: derivedSubtotal,
+      diskon: diskon ?? 0,
       pajak: derivedPajak,
       persentasePajak: persentasePajak ?? 0,
       total: totalHarga,
       metodePembayaran: metodePembayaran,
       nominalBayar: nominalBayar,
       kembalian: kembalian,
+      catatan: catatan,
       paperSize: ReceiptPaperSize.fromSetting(ukuranKertas),
     );
   }
@@ -178,7 +186,7 @@ List<int> buildReceiptBytes(ReceiptData data) {
 
   writer.line(divider);
 
-  if (data.pajak > 0) {
+  if (data.pajak > 0 || data.diskon > 0) {
     for (final line in _twoColumns(
       'Subtotal',
       CurrencyFormatter.formatRupiah(data.subtotal),
@@ -186,6 +194,19 @@ List<int> buildReceiptBytes(ReceiptData data) {
     )) {
       writer.line(line);
     }
+  }
+
+  if (data.diskon > 0) {
+    for (final line in _twoColumns(
+      'Diskon',
+      '-${CurrencyFormatter.formatRupiah(data.diskon)}',
+      columns,
+    )) {
+      writer.line(line);
+    }
+  }
+
+  if (data.pajak > 0) {
     final labelPajak = data.persentasePajak > 0
         ? 'Pajak (${_formatPercent(data.persentasePajak)}%)'
         : 'Pajak';
@@ -226,6 +247,14 @@ List<int> buildReceiptBytes(ReceiptData data) {
       )) {
         writer.line(line);
       }
+    }
+  }
+
+  final catatan = data.catatan?.trim() ?? '';
+  if (catatan.isNotEmpty) {
+    writer.line(divider);
+    for (final line in _wrapText('Catatan: $catatan', columns)) {
+      writer.line(line);
     }
   }
 

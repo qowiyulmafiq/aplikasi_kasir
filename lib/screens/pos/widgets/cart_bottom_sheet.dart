@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/database/app_database.dart';
 import '../../../providers/cart_provider.dart';
+import '../../../providers/held_orders_provider.dart';
 import '../../../providers/operational_settings_provider.dart';
 import '../../../providers/user_profile_provider.dart';
 import '../../../utils/cart_helpers.dart';
@@ -98,7 +99,11 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
   static const double _kDenseHorizontalInset = 12;
 
   final TextEditingController _bayarController = TextEditingController();
+  final TextEditingController _diskonController = TextEditingController();
+  final TextEditingController _catatanController = TextEditingController();
   final FocusNode _bayarFocusNode = FocusNode();
+  final FocusNode _diskonFocusNode = FocusNode();
+  final FocusNode _catatanFocusNode = FocusNode();
 
   /// Stable key so the cash field element (and its focus/text input
   /// connection) is reparented, not rebuilt, when the sheet switches between
@@ -106,25 +111,46 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
   final GlobalKey _bayarFieldKey = GlobalKey();
 
   MetodePembayaran _metodePembayaran = MetodePembayaran.tunai;
+  bool _isDiskonPercent = false;
+  bool _showExtras = false;
   bool _isSubmitting = false;
   String? _checkoutError;
 
   @override
   void initState() {
     super.initState();
-    _bayarFocusNode.addListener(_onBayarFocusChanged);
+    _bayarFocusNode.addListener(_onInputFocusChanged);
+    _diskonFocusNode.addListener(_onInputFocusChanged);
+    _catatanFocusNode.addListener(_onInputFocusChanged);
   }
 
-  void _onBayarFocusChanged() {
+  void _onInputFocusChanged() {
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    _bayarFocusNode.removeListener(_onBayarFocusChanged);
+    _bayarFocusNode.removeListener(_onInputFocusChanged);
+    _diskonFocusNode.removeListener(_onInputFocusChanged);
+    _catatanFocusNode.removeListener(_onInputFocusChanged);
     _bayarController.dispose();
+    _diskonController.dispose();
+    _catatanController.dispose();
     _bayarFocusNode.dispose();
+    _diskonFocusNode.dispose();
+    _catatanFocusNode.dispose();
     super.dispose();
+  }
+
+  int _computeDiskonAmount(int subtotal) {
+    final digits = _diskonController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    final raw = int.tryParse(digits) ?? 0;
+    if (raw <= 0 || subtotal <= 0) return 0;
+    if (_isDiskonPercent) {
+      final pct = raw.clamp(0, 100);
+      return ((subtotal * pct) / 100).round().clamp(0, subtotal);
+    }
+    return raw.clamp(0, subtotal);
   }
 
   @override
@@ -135,8 +161,10 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     final scheme = Theme.of(context).colorScheme;
 
     final subtotal = cartNotifier.subtotal;
-    final taxAmount = cartNotifier.getTaxAmount(opSettings);
-    final grandTotal = cartNotifier.getGrandTotal(opSettings);
+    final diskonAmount =
+        opSettings.enableDiscount ? _computeDiskonAmount(subtotal) : 0;
+    final taxAmount = cartNotifier.getTaxAmount(opSettings, diskon: diskonAmount);
+    final grandTotal = cartNotifier.getGrandTotal(opSettings, diskon: diskonAmount);
 
     // Menghitung uang yang dimasukkan (jika QRIS, otomatis uang pas = grandTotal)
     final int uangDibayar = _metodePembayaran == MetodePembayaran.qris
@@ -179,9 +207,12 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     final keyboardOpen = viewInsetsBottom > 0;
     final heightAboveKeyboard = media.size.height - viewInsetsBottom;
     // "Keyboard mode" only when the soft keyboard leaves too little room for
-    // the regular footer (landscape phones / short portrait). Tablets and tall
-    // screens keep the normal layout.
-    final keyboardMode = keyboardOpen && heightAboveKeyboard < 480;
+    // the regular footer (landscape phones / short portrait) and the cashier
+    // is entering cash rather than editing discount/note extras.
+    final isEditingExtras =
+        _diskonFocusNode.hasFocus || _catatanFocusNode.hasFocus;
+    final keyboardMode =
+        keyboardOpen && heightAboveKeyboard < 480 && !isEditingExtras;
     // With very little room left (keyboard open on a short phone) the sheet
     // switches to dense chrome so the pinned confirm button still fits.
     final isDense = maxHeight < 240;
@@ -195,6 +226,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       cartIsEmpty: cart.isEmpty,
       grandTotal: grandTotal,
       subtotal: subtotal,
+      diskonAmount: diskonAmount,
       taxAmount: taxAmount,
       uangDibayar: uangDibayar,
       isKurang: isKurang,
@@ -272,6 +304,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                                       opSettings: opSettings,
                                       grandTotal: grandTotal,
                                       subtotal: subtotal,
+                                      diskonAmount: diskonAmount,
                                       taxAmount: taxAmount,
                                       kembalian: kembalian,
                                       isKurang: isKurang,
@@ -306,6 +339,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                                       opSettings: opSettings,
                                       grandTotal: grandTotal,
                                       subtotal: subtotal,
+                                      diskonAmount: diskonAmount,
                                       taxAmount: taxAmount,
                                       kembalian: kembalian,
                                       isKurang: isKurang,
@@ -464,9 +498,11 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     bool dense = false,
     bool isDialog = false,
   }) {
-    final width = MediaQuery.sizeOf(context).width;
-    // Keep the text label only when there is room for it; on a phone the
-    // clear action stays as an icon with a tooltip so nothing overflows.
+    final width = isDialog
+        ? CartBottomSheet.dialogMaxWidth
+        : MediaQuery.sizeOf(context).width;
+    // Keep the text label only when there is room for it; on a phone or in the
+    // 520dp dialog the clear action stays as an icon with a tooltip so nothing overflows.
     final showClearLabel = !dense && width >= 560;
 
     // Trailing IconButton (close or icon-only clear) has ~10dp built-in visual
@@ -522,7 +558,19 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                       ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              if (!dense && cart.isNotEmpty)
+                IconButton(
+                  key: const ValueKey('holdOrderAction'),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Tahan Pesanan',
+                  onPressed: () => _holdCurrentCart(context, cart, cartNotifier),
+                  icon: Icon(
+                    Icons.pause_circle_outline,
+                    size: 18,
+                    color: scheme.primary,
+                  ),
+                ),
+              const SizedBox(width: AppSpacing.xs),
               // Count + clear are one compact group pinned to the
               // top-right corner instead of stretching into the middle.
               ConstrainedBox(
@@ -617,6 +665,59 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     );
   }
 
+  Future<void> _holdCurrentCart(
+    BuildContext context,
+    List<CartItem> cart,
+    Cart cartNotifier,
+  ) async {
+    final labelCtrl = TextEditingController();
+    final label = await showDialog<String>(
+      context: context,
+      useRootNavigator: true,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tahan Pesanan'),
+        content: TextField(
+          key: const ValueKey('holdOrderLabelField'),
+          controller: labelCtrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Nama / Meja / Antrean (Opsional)',
+            hintText: 'Contoh: Meja 3 / Bu Sari',
+          ),
+          onSubmitted: (v) => Navigator.of(ctx).pop(v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(null),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirmHoldOrderButton'),
+            onPressed: () => Navigator.of(ctx).pop(labelCtrl.text),
+            child: const Text('Simpan Antrean'),
+          ),
+        ],
+      ),
+    );
+    labelCtrl.dispose();
+    if (label == null || !mounted) return;
+
+    final held = await ref.read(heldOrdersProvider.notifier).holdCart(
+          cart,
+          label: label,
+        );
+    cartNotifier.clearCart();
+    _bayarController.clear();
+    _diskonController.clear();
+    _catatanController.clear();
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    messenger.showSnackBar(
+      SnackBar(content: Text('Pesanan "${held.label}" ditahan.')),
+    );
+  }
+
   void _confirmClearCart(BuildContext context, Cart cartNotifier) {
     DialogHelper.showDeleteConfirm(
       context: context,
@@ -624,6 +725,8 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       itemName: 'semua item di keranjang',
       onConfirm: () {
         _bayarController.clear();
+        _diskonController.clear();
+        _catatanController.clear();
         cartNotifier.clearCart();
       },
     );
@@ -810,6 +913,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     required OperationalSettings opSettings,
     required int grandTotal,
     required int subtotal,
+    int diskonAmount = 0,
     required int taxAmount,
     required int kembalian,
     required bool isKurang,
@@ -832,6 +936,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
               context,
               grandTotal: grandTotal,
               subtotal: subtotal,
+              diskonAmount: diskonAmount,
               taxAmount: taxAmount,
               opSettings: opSettings,
               compact: compact,
@@ -851,6 +956,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                 ),
                 child: _buildPaymentDetails(
                   context: context,
+                  opSettings: opSettings,
                   grandTotal: grandTotal,
                   kembalian: kembalian,
                   isKurang: isKurang,
@@ -879,6 +985,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     BuildContext context, {
     required int grandTotal,
     required int subtotal,
+    int diskonAmount = 0,
     required int taxAmount,
     required OperationalSettings opSettings,
     required bool compact,
@@ -934,6 +1041,13 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       );
     }
 
+    final hasExtrasContent =
+        diskonAmount > 0 || _catatanController.text.trim().isNotEmpty;
+    final extrasActive = _showExtras || hasExtrasContent;
+    final extrasLabel = opSettings.enableDiscount
+        ? (compact ? 'Diskon' : 'Diskon & Catatan')
+        : 'Catatan';
+
     return Padding(
       key: const ValueKey('pinnedTotal'),
       padding: EdgeInsets.fromLTRB(
@@ -945,15 +1059,70 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Total Pembayaran',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.2,
-                  color: scheme.onSurfaceVariant,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Total Pembayaran',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
+                        color: scheme.onSurfaceVariant,
+                      ),
                 ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              InkWell(
+                key: const ValueKey('toggleCheckoutExtras'),
+                borderRadius: BorderRadius.circular(AppRadius.full),
+                onTap: () => setState(() => _showExtras = !_showExtras),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: extrasActive
+                        ? scheme.primaryContainer
+                        : scheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(AppRadius.full),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        opSettings.enableDiscount
+                            ? Icons.discount_outlined
+                            : Icons.note_alt_outlined,
+                        size: 14,
+                        color: extrasActive
+                            ? scheme.onPrimaryContainer
+                            : scheme.primary,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        extrasLabel,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: extrasActive
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.primary,
+                            ),
+                      ),
+                      Icon(
+                        _showExtras ? Icons.expand_less : Icons.expand_more,
+                        size: 16,
+                        color: extrasActive
+                            ? scheme.onPrimaryContainer
+                            : scheme.primary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.xs),
           Align(
@@ -963,11 +1132,16 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
               child: amount,
             ),
           ),
-          if (opSettings.enableTax) ...[
+          if (opSettings.enableTax || diskonAmount > 0) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Subtotal ${CurrencyFormatter.formatRupiah(subtotal)}  •  '
-              'Pajak ${CurrencyFormatter.formatRupiah(taxAmount)}',
+              [
+                'Subtotal ${CurrencyFormatter.formatRupiah(subtotal)}',
+                if (diskonAmount > 0)
+                  'Diskon -${CurrencyFormatter.formatRupiah(diskonAmount)}',
+                if (opSettings.enableTax)
+                  'Pajak ${CurrencyFormatter.formatRupiah(taxAmount)}',
+              ].join('  •  '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTypography.tabular(
@@ -984,6 +1158,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
 
   Widget _buildPaymentDetails({
     required BuildContext context,
+    required OperationalSettings opSettings,
     required int grandTotal,
     required int kembalian,
     required bool isKurang,
@@ -1040,6 +1215,81 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_showExtras) ...[
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? scheme.surfaceContainer
+                  : scheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (opSettings.enableDiscount) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: CustomTextField(
+                          key: const ValueKey('checkoutDiskonField'),
+                          label: _isDiskonPercent ? 'Diskon (%)' : 'Diskon (Rp)',
+                          controller: _diskonController,
+                          focusNode: _diskonFocusNode,
+                          keyboardType: TextInputType.number,
+                          textInputAction: TextInputAction.done,
+                          hintText: '0',
+                          prefixText: _isDiskonPercent ? null : 'Rp ',
+                          suffixText: _isDiskonPercent ? '%' : null,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            if (!_isDiskonPercent)
+                              const ThousandsSeparatorInputFormatter(),
+                          ],
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 22),
+                        child: SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment(value: false, label: Text('Rp')),
+                            ButtonSegment(value: true, label: Text('%')),
+                          ],
+                          selected: {_isDiskonPercent},
+                          showSelectedIcon: false,
+                          style: SegmentedButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onSelectionChanged: (sel) {
+                            setState(() {
+                              _isDiskonPercent = sel.first;
+                              _diskonController.clear();
+                            });
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+                CustomTextField(
+                  key: const ValueKey('checkoutCatatanField'),
+                  label: 'Catatan Transaksi (Opsional)',
+                  controller: _catatanController,
+                  focusNode: _catatanFocusNode,
+                  textInputAction: TextInputAction.done,
+                  hintText: 'Contoh: Tanpa es / pelanggan langganan',
+                  onChanged: (_) => setState(() {}),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: dense ? 6 : 8),
+        ],
+
         // PILIHAN METODE PEMBAYARAN
         if (compact)
           FittedBox(
@@ -1302,6 +1552,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     required bool cartIsEmpty,
     required int grandTotal,
     required int subtotal,
+    int diskonAmount = 0,
     required int taxAmount,
     required int uangDibayar,
     required bool isKurang,
@@ -1320,6 +1571,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
                   cartNotifier: cartNotifier,
                   grandTotal: grandTotal,
                   subtotal: subtotal,
+                  diskonAmount: diskonAmount,
                   taxAmount: taxAmount,
                   uangDibayar: uangDibayar,
                 ),
@@ -1351,6 +1603,7 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
     required Cart cartNotifier,
     required int grandTotal,
     required int subtotal,
+    int diskonAmount = 0,
     required int taxAmount,
     required int uangDibayar,
   }) async {
@@ -1391,6 +1644,8 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
         nominalBayar: nominalBayarAkhir,
         kembalian: kembalianAkhir,
         namaKasir: ref.read(userProfileNotifierProvider).namaKasir,
+        diskon: diskonAmount,
+        catatan: _catatanController.text,
       );
     } on InsufficientStockException catch (e) {
       if (!mounted) return;
@@ -1425,10 +1680,12 @@ class _CartBottomSheetState extends ConsumerState<CartBottomSheet> {
       enableTax: opSettings.enableTax,
       taxPercentage: opSettings.taxPercentage,
       subtotal: subtotal,
+      diskon: diskonAmount,
       taxAmount: taxAmount,
       grandTotal: grandTotal,
       nominalBayar: nominalBayarAkhir,
       kembalian: kembalianAkhir,
+      catatan: _catatanController.text.trim(),
       autoPrint: opSettings.autoPrintReceipt,
     );
   }

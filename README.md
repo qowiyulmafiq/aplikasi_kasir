@@ -21,7 +21,7 @@ Aplikasi Point of Sale (POS) mobile berbasis Flutter dengan pendekatan *offline-
 
 - **Framework**: Flutter (SDK `>=3.2.0 <4.0.0`)
 - **State Management**: Flutter Riverpod & Riverpod Annotation
-- **Database Lokal**: Drift & SQLite3 (Offline-First, Schema v8)
+- **Database Lokal**: Drift & SQLite3 (Offline-First, Schema v10)
 - **Navigasi**: GoRouter
 - **Cloud Database & API**: Cloudflare Workers (TypeScript) + Cloudflare D1 (SQLite Edge)
 - **Printer Thermal**: `print_bluetooth_thermal` (Bluetooth Classic/SPP ESC/POS) & MethodChannel native Android untuk USB OTG (`UsbManager`)
@@ -79,7 +79,7 @@ Buat tabel `kategori`, `barang`, `transaksi`, dan `detail_transaksi` di database
 npm run db:migrate:remote
 ```
 
-*(Untuk uji coba di D1 lokal tanpa menyentuh server cloud, gunakan `npm run db:migrate:local`. Jika Anda sudah memiliki database D1 lama dari versi sebelumnya, jalankan sekali `npx wrangler d1 execute kasir-kulo-db --remote --file=migrations/0002_multi_device_sync.sql` sebelum menjalankan `npm run db:migrate:remote`.)*
+*(Untuk uji coba di D1 lokal tanpa menyentuh server cloud, gunakan `npm run db:migrate:local`. Jika Anda sudah memiliki database D1 lama dari versi sebelumnya, jalankan sekali file migrasi yang belum terpasang di `migrations/0002_multi_device_sync.sql`, `migrations/0003_phase3_business.sql`, dan `migrations/0004_store_profile.sql` dengan `npx wrangler d1 execute kasir-kulo-db --remote --file=<file>` sebelum menjalankan `npm run db:migrate:remote`.)*
 
 ### 4. Deploy Cloudflare Worker
 Deploy API sync (`/health`, `/sync/push`, `/sync/pull`) ke Cloudflare:

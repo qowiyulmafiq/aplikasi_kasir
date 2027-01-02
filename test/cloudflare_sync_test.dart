@@ -12,6 +12,7 @@ import 'package:pos_mobile_app/providers/category_provider.dart';
 import 'package:pos_mobile_app/providers/cloudflare_sync_provider.dart';
 import 'package:pos_mobile_app/providers/database_provider.dart';
 import 'package:pos_mobile_app/providers/inventory_provider.dart';
+import 'package:pos_mobile_app/providers/store_settings_provider.dart';
 import 'package:pos_mobile_app/screens/inventory/inventory_screen.dart';
 import 'package:pos_mobile_app/screens/profile/system_settings_screen.dart';
 import 'package:pos_mobile_app/services/cloudflare_sync_service.dart';
@@ -502,6 +503,155 @@ void main() {
     await tester.pumpAndSettle();
     container.dispose();
     await db.close();
+  });
+
+  test(
+      'StoreProfile tersinkron 2-arah ke Cloudflare D1 sementara ukuranKertas tetap per perangkat',
+      () async {
+    // --- Perangkat 1: ubah informasi toko & ukuran kertas 80mm ---
+    SharedPreferences.setMockInitialValues({});
+    final db1 = AppDatabase(NativeDatabase.memory());
+    addTearDown(db1.close);
+
+    final container1 = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db1)],
+    );
+    addTearDown(container1.dispose);
+
+    final notifier1 = container1.read(storeSettingsNotifierProvider.notifier);
+    await notifier1.ensureLoaded();
+    notifier1.updateSettings(
+      namaToko: 'Warung Nusantara',
+      alamat: 'Jl. Diponegoro 10',
+      telepon: '0811-2233-4455',
+      pesanFooter: 'Sampai jumpa lagi!',
+      tampilkanNamaKasir: false,
+      ukuranKertas: '80mm',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    final stored1 = await db1.getStoreProfile();
+    expect(stored1, isNotNull);
+    expect(stored1!.namaToko, 'Warung Nusantara');
+    expect(stored1.isSynced, isFalse);
+
+    Map<String, dynamic>? pushedStoreProfile;
+    final mockClient1 = MockClient((request) async {
+      if (request.url.path == '/sync/push') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        if (body['storeProfile'] is Map<String, dynamic>) {
+          pushedStoreProfile = body['storeProfile'] as Map<String, dynamic>;
+        }
+        return http.Response(
+          jsonEncode({
+            'ok': true,
+            'serverTime': '2027-01-02T01:00:00.000Z',
+            'ack': {
+              'storeProfileSynced': body['storeProfile'] != null,
+              'kategoriSyncIds': <String>[],
+              'barangSyncIds': <String>[],
+              'deletedBarangSyncIds': <String>[],
+              'transaksiSyncIds': <String>[],
+            },
+          }),
+          200,
+        );
+      }
+      if (request.url.path == '/sync/pull') {
+        return http.Response(
+          jsonEncode({
+            'ok': true,
+            'serverTime': '2027-01-02T01:00:01.000Z',
+            'storeProfile': null,
+            'kategori': [],
+            'barang': [],
+            'transaksi': [],
+          }),
+          200,
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+
+    final syncRes1 = await CloudflareSyncService(client: mockClient1).performSync(
+      workerUrl: 'https://kasir-kulo-sync.test.workers.dev',
+      apiToken: 'token-123',
+      storeId: 'toko-a',
+      db: db1,
+    );
+    expect(syncRes1.success, isTrue);
+    expect(syncRes1.pushedStoreProfile, isTrue);
+    expect(pushedStoreProfile?['namaToko'], 'Warung Nusantara');
+    expect(pushedStoreProfile?.containsKey('ukuranKertas'), isFalse);
+    expect((await db1.getStoreProfile())!.isSynced, isTrue);
+
+    // Ubah ukuranKertas saja di Perangkat 1 -> tidak menandai StoreProfile unsynced.
+    notifier1.updateSettings(ukuranKertas: '58mm');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect((await db1.getStoreProfile())!.isSynced, isTrue);
+
+    // --- Perangkat 2 (fresh install, kertas 58mm): pull profil toko dari D1 ---
+    SharedPreferences.setMockInitialValues({'ukuranKertas': '58mm'});
+    final db2 = AppDatabase(NativeDatabase.memory());
+    addTearDown(db2.close);
+
+    final container2 = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db2)],
+    );
+    addTearDown(container2.dispose);
+
+    final notifier2 = container2.read(storeSettingsNotifierProvider.notifier);
+    await notifier2.ensureLoaded();
+    // Fresh device belum menulis baris ke DB agar tidak menimpa server.
+    expect(await db2.getStoreProfile(), isNull);
+
+    final mockClient2 = MockClient((request) async {
+      if (request.url.path == '/sync/push') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['storeProfile'], isNull);
+        return http.Response(
+          jsonEncode({
+            'ok': true,
+            'serverTime': '2027-01-02T01:05:00.000Z',
+            'ack': {'storeProfileSynced': false},
+          }),
+          200,
+        );
+      }
+      if (request.url.path == '/sync/pull') {
+        return http.Response(
+          jsonEncode({
+            'ok': true,
+            'serverTime': '2027-01-02T01:05:01.000Z',
+            'storeProfile': pushedStoreProfile,
+            'kategori': [],
+            'barang': [],
+            'transaksi': [],
+          }),
+          200,
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+
+    final syncRes2 = await CloudflareSyncService(client: mockClient2).performSync(
+      workerUrl: 'https://kasir-kulo-sync.test.workers.dev',
+      apiToken: 'token-123',
+      storeId: 'toko-a',
+      db: db2,
+    );
+    expect(syncRes2.success, isTrue);
+    expect(syncRes2.pulledStoreProfile, isTrue);
+
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final state2 = container2.read(storeSettingsNotifierProvider);
+    expect(state2.namaToko, 'Warung Nusantara');
+    expect(state2.alamat, 'Jl. Diponegoro 10');
+    expect(state2.telepon, '0811-2233-4455');
+    expect(state2.pesanFooter, 'Sampai jumpa lagi!');
+    expect(state2.tampilkanNamaKasir, isFalse);
+    // ukuranKertas tetap 58mm milik Perangkat 2.
+    expect(state2.ukuranKertas, '58mm');
   });
 }
 

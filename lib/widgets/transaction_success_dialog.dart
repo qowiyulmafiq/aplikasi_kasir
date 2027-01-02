@@ -7,6 +7,7 @@ import '../providers/printer_settings_provider.dart';
 import '../providers/receipt_print_provider.dart';
 import '../providers/store_settings_provider.dart';
 import '../services/printer/printer_device.dart';
+import '../services/receipt_image_service.dart';
 import '../utils/currency_formatter.dart';
 
 /// Dialog sukses transaksi yang dipakai bersama oleh POS dan Mode Kasir.
@@ -21,10 +22,12 @@ class TransactionSuccessDialog extends ConsumerStatefulWidget {
     required this.enableTax,
     required this.taxPercentage,
     required this.subtotal,
+    this.diskon = 0,
     required this.taxAmount,
     required this.grandTotal,
     required this.nominalBayar,
     required this.kembalian,
+    this.catatan,
     this.autoPrint = false,
   });
 
@@ -33,10 +36,12 @@ class TransactionSuccessDialog extends ConsumerStatefulWidget {
   final bool enableTax;
   final double taxPercentage;
   final int subtotal;
+  final int diskon;
   final int taxAmount;
   final int grandTotal;
   final int nominalBayar;
   final int kembalian;
+  final String? catatan;
   final bool autoPrint;
 
   static Future<void> show(
@@ -46,10 +51,12 @@ class TransactionSuccessDialog extends ConsumerStatefulWidget {
     required bool enableTax,
     required double taxPercentage,
     required int subtotal,
+    int diskon = 0,
     required int taxAmount,
     required int grandTotal,
     required int nominalBayar,
     required int kembalian,
+    String? catatan,
     bool autoPrint = false,
   }) {
     return showDialog<void>(
@@ -60,10 +67,12 @@ class TransactionSuccessDialog extends ConsumerStatefulWidget {
         enableTax: enableTax,
         taxPercentage: taxPercentage,
         subtotal: subtotal,
+        diskon: diskon,
         taxAmount: taxAmount,
         grandTotal: grandTotal,
         nominalBayar: nominalBayar,
         kembalian: kembalian,
+        catatan: catatan,
         autoPrint: autoPrint,
       ),
     );
@@ -77,6 +86,7 @@ class TransactionSuccessDialog extends ConsumerStatefulWidget {
 class _TransactionSuccessDialogState
     extends ConsumerState<TransactionSuccessDialog> {
   bool _printing = false;
+  bool _sharing = false;
   String? _printStatus;
   bool _printFailed = false;
 
@@ -135,6 +145,34 @@ class _TransactionSuccessDialogState
     }
   }
 
+  Future<void> _shareDigitalReceipt() async {
+    if (_sharing) return;
+    setState(() {
+      _sharing = true;
+      _printStatus = null;
+      _printFailed = false;
+    });
+    try {
+      await shareTransactionReceiptImage(
+        ref: ref,
+        transactionId: widget.transactionId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _sharing = false;
+        _printFailed = false;
+        _printStatus = 'Struk gambar siap dibagikan.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sharing = false;
+        _printFailed = true;
+        _printStatus = 'Gagal membagikan struk: $e';
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Mulai muat preferensi lebih awal dan tahan provider selama dialog hidup.
@@ -150,6 +188,7 @@ class _TransactionSuccessDialogState
 
     return AlertDialog(
       scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       title: Row(
         children: [
           Icon(Icons.check_circle, color: semantic.success, size: 28),
@@ -176,7 +215,7 @@ class _TransactionSuccessDialogState
               ),
             ],
           ),
-          if (widget.enableTax) ...[
+          if (widget.enableTax || widget.diskon > 0) ...[
             const SizedBox(height: AppSpacing.xs),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -188,6 +227,23 @@ class _TransactionSuccessDialogState
                 ),
               ],
             ),
+          ],
+          if (widget.diskon > 0) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Diskon:'),
+                Text(
+                  '-${CurrencyFormatter.formatRupiah(widget.diskon)}',
+                  style: AppTypography.tabular(
+                    TextStyle(color: scheme.error),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (widget.enableTax) ...[
             const SizedBox(height: AppSpacing.xs),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -280,15 +336,94 @@ class _TransactionSuccessDialogState
           ],
         ],
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        0,
+        AppSpacing.xl,
+        AppSpacing.xl,
+      ),
       actions: [
-        TextButton.icon(
-          onPressed: _printing ? null : _printReceipt,
-          icon: const Icon(Icons.print_outlined, size: 18),
-          label: const Text('Cetak Struk'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Selesai'),
+        SizedBox(
+          width: double.infinity,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('shareReceiptPdfButton'),
+                      onPressed:
+                          (_sharing || _printing) ? null : _shareDigitalReceipt,
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.md,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                      ),
+                      icon: _sharing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.share_outlined, size: 18),
+                      label: const Text(
+                        'Bagikan',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _printing ? null : _printReceipt,
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.md,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                      ),
+                      icon: _printing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.print_outlined, size: 18),
+                      label: const Text(
+                        'Cetak Struk',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: FilledButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                  ),
+                  child: const Text('Selesai'),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );

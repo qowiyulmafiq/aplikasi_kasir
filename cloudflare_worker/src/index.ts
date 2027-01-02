@@ -14,6 +14,7 @@ interface BarangInput {
   nama: string;
   kategori: string;
   harga: number;
+  hargaModal?: number | null;
   stok: number;
   stokMinimal?: number;
   kelolaStok?: boolean;
@@ -30,6 +31,7 @@ interface DetailTransaksiInput {
   namaBarang: string;
   kuantitas: number;
   hargaSatuan: number;
+  hargaModal?: number | null;
   subtotal: number;
 }
 
@@ -38,12 +40,14 @@ interface TransaksiInput {
   localId?: number | null;
   totalHarga: number;
   subtotal?: number | null;
+  diskon?: number | null;
   pajak?: number | null;
   persentasePajak?: number | null;
   metodePembayaran?: string | null;
   nominalBayar?: number | null;
   kembalian?: number | null;
   namaKasir?: string | null;
+  catatan?: string | null;
   status?: string;
   tanggalTransaksi: string;
   dibatalkanPada?: string | null;
@@ -51,8 +55,18 @@ interface TransaksiInput {
   details?: DetailTransaksiInput[];
 }
 
+interface StoreProfileInput {
+  namaToko: string;
+  alamat?: string | null;
+  telepon?: string | null;
+  pesanFooter?: string | null;
+  tampilkanNamaKasir?: boolean;
+  updatedAt: string;
+}
+
 interface PushPayload {
   storeId?: string;
+  storeProfile?: StoreProfileInput | null;
   kategori?: KategoriInput[];
   deletedKategoriSyncIds?: string[];
   barang?: BarangInput[];
@@ -230,6 +244,50 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
   const ackDeletedBarang: string[] = [];
   const ackTransaksi: string[] = [];
   const appliedStockDeltas: Record<string, string> = {};
+  let storeProfileSynced = false;
+
+  if (payload.storeProfile && typeof payload.storeProfile === 'object') {
+    const sp = payload.storeProfile;
+    if (!isNonEmptyString(sp.namaToko, 200)) {
+      return jsonResponse({ ok: false, error: 'Nama toko tidak valid.' }, 400);
+    }
+    const alamat = typeof sp.alamat === 'string' ? sp.alamat.slice(0, 500) : '';
+    const telepon = typeof sp.telepon === 'string' ? sp.telepon.slice(0, 100) : '';
+    const pesanFooter =
+      typeof sp.pesanFooter === 'string' ? sp.pesanFooter.slice(0, 500) : '';
+    const tampilkanNamaKasir = sp.tampilkanNamaKasir === false ? 0 : 1;
+    const updatedAt = isNonEmptyString(sp.updatedAt, 64) ? sp.updatedAt : serverTime;
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO store_profile (
+             store_id, nama_toko, alamat, telepon, pesan_footer,
+             tampilkan_nama_kasir, updated_at, synced_at
+           )
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(store_id) DO UPDATE SET
+             nama_toko = excluded.nama_toko,
+             alamat = excluded.alamat,
+             telepon = excluded.telepon,
+             pesan_footer = excluded.pesan_footer,
+             tampilkan_nama_kasir = excluded.tampilkan_nama_kasir,
+             updated_at = excluded.updated_at,
+             synced_at = excluded.synced_at
+           WHERE excluded.updated_at >= store_profile.updated_at`,
+        )
+        .bind(
+          storeId,
+          sp.namaToko.trim(),
+          alamat,
+          telepon,
+          pesanFooter,
+          tampilkanNamaKasir,
+          updatedAt,
+          serverTime,
+        ),
+    );
+    storeProfileSynced = true;
+  }
 
   for (const k of kategoriList) {
     if (!isNonEmptyString(k?.syncId, 64) || !isNonEmptyString(k?.nama, 100)) {
@@ -297,6 +355,7 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
     const updatedAt = isNonEmptyString(b.updatedAt, 64) ? b.updatedAt : serverTime;
     const stokMinimal = isFiniteInt(b.stokMinimal) ? b.stokMinimal : 5;
     const kelolaStok = b.kelolaStok === false ? 0 : 1;
+    const hargaModal = isFiniteInt(b.hargaModal) && b.hargaModal >= 0 ? b.hargaModal : null;
     const hasStockDelta =
       isFiniteInt(b.stockDelta) &&
       b.stockDelta !== 0 &&
@@ -310,14 +369,15 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
         db
           .prepare(
             `INSERT INTO barang (
-               sync_id, store_id, nama, kategori, harga, stok, stok_minimal,
+               sync_id, store_id, nama, kategori, harga, harga_modal, stok, stok_minimal,
                kelola_stok, created_at, updated_at, synced_at, deleted_at
              )
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(sync_id) DO UPDATE SET
                nama = CASE WHEN excluded.updated_at >= barang.updated_at THEN excluded.nama ELSE barang.nama END,
                kategori = CASE WHEN excluded.updated_at >= barang.updated_at THEN excluded.kategori ELSE barang.kategori END,
                harga = CASE WHEN excluded.updated_at >= barang.updated_at THEN excluded.harga ELSE barang.harga END,
+               harga_modal = CASE WHEN excluded.updated_at >= barang.updated_at THEN COALESCE(excluded.harga_modal, barang.harga_modal) ELSE barang.harga_modal END,
                stok_minimal = CASE WHEN excluded.updated_at >= barang.updated_at THEN excluded.stok_minimal ELSE barang.stok_minimal END,
                kelola_stok = CASE WHEN excluded.updated_at >= barang.updated_at THEN excluded.kelola_stok ELSE barang.kelola_stok END,
                deleted_at = CASE WHEN excluded.updated_at >= barang.updated_at THEN excluded.deleted_at ELSE barang.deleted_at END,
@@ -335,6 +395,7 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
             b.nama.trim(),
             b.kategori.trim(),
             b.harga,
+            hargaModal,
             b.stok,
             stokMinimal,
             kelolaStok,
@@ -360,14 +421,15 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
         db
           .prepare(
             `INSERT INTO barang (
-               sync_id, store_id, nama, kategori, harga, stok, stok_minimal,
+               sync_id, store_id, nama, kategori, harga, harga_modal, stok, stok_minimal,
                kelola_stok, created_at, updated_at, synced_at, deleted_at
              )
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(sync_id) DO UPDATE SET
                nama = excluded.nama,
                kategori = excluded.kategori,
                harga = excluded.harga,
+               harga_modal = COALESCE(excluded.harga_modal, barang.harga_modal),
                stok = excluded.stok,
                stok_minimal = excluded.stok_minimal,
                kelola_stok = excluded.kelola_stok,
@@ -383,6 +445,7 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
             b.nama.trim(),
             b.kategori.trim(),
             b.harga,
+            hargaModal,
             b.stok,
             stokMinimal,
             kelolaStok,
@@ -433,11 +496,11 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
       db
         .prepare(
           `INSERT INTO transaksi (
-             sync_id, store_id, local_id, total_harga, subtotal, pajak,
+             sync_id, store_id, local_id, total_harga, subtotal, diskon, pajak,
              persentase_pajak, metode_pembayaran, nominal_bayar, kembalian,
-             nama_kasir, status, tanggal_transaksi, dibatalkan_pada, updated_at, synced_at
+             nama_kasir, catatan, status, tanggal_transaksi, dibatalkan_pada, updated_at, synced_at
            )
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(sync_id) DO UPDATE SET
              status = CASE
                WHEN transaksi.status = 'dibatalkan' THEN 'dibatalkan'
@@ -454,6 +517,7 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
           isFiniteInt(t.localId) ? t.localId : null,
           t.totalHarga,
           isFiniteInt(t.subtotal) ? t.subtotal : null,
+          isFiniteInt(t.diskon) ? t.diskon : null,
           isFiniteInt(t.pajak) ? t.pajak : null,
           typeof t.persentasePajak === 'number' && Number.isFinite(t.persentasePajak)
             ? t.persentasePajak
@@ -462,6 +526,7 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
           isFiniteInt(t.nominalBayar) ? t.nominalBayar : null,
           isFiniteInt(t.kembalian) ? t.kembalian : null,
           typeof t.namaKasir === 'string' ? t.namaKasir.trim() : null,
+          typeof t.catatan === 'string' && t.catatan.trim().length > 0 ? t.catatan.trim() : null,
           status,
           t.tanggalTransaksi.trim(),
           typeof t.dibatalkanPada === 'string' ? t.dibatalkanPada.trim() : null,
@@ -512,9 +577,9 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
             .prepare(
               `INSERT INTO detail_transaksi (
                  transaksi_sync_id, barang_sync_id, id_barang_lokal,
-                 nama_barang, kuantitas, harga_satuan, subtotal
+                 nama_barang, kuantitas, harga_satuan, harga_modal, subtotal
                )
-               SELECT ?, ?, ?, ?, ?, ?, ?
+               SELECT ?, ?, ?, ?, ?, ?, ?, ?
                WHERE EXISTS (
                  SELECT 1 FROM transaksi
                  WHERE sync_id = ? AND store_id = ?
@@ -527,6 +592,7 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
               d.namaBarang.trim(),
               d.kuantitas,
               d.hargaSatuan,
+              isFiniteInt(d.hargaModal) && d.hargaModal >= 0 ? d.hargaModal : null,
               d.subtotal,
               syncId,
               storeId,
@@ -555,6 +621,7 @@ async function handlePush(request: Request, env: SyncEnv): Promise<Response> {
     ok: true,
     serverTime,
     ack: {
+      storeProfileSynced,
       kategoriSyncIds: ackKategori,
       deletedKategoriSyncIds: ackDeletedKategori,
       barangSyncIds: ackBarang,
@@ -595,11 +662,34 @@ async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
   const db = env.kasir_kulo_db;
   const serverTime = new Date().toISOString();
 
-  // Master data (kategori & barang) hanya dikirim di halaman pertama (cursor == null).
+  // Master data (profil toko, kategori & barang) hanya dikirim di halaman pertama (cursor == null).
+  let storeProfileRow: Record<string, unknown> | null = null;
   let kategoriRows: Record<string, unknown>[] = [];
   let barangRows: Record<string, unknown>[] = [];
 
   if (!cursor) {
+    const storeRes = hasSince
+      ? await db
+          .prepare(
+            `SELECT nama_toko, alamat, telepon, pesan_footer,
+                    tampilkan_nama_kasir, updated_at
+             FROM store_profile
+             WHERE store_id = ? AND COALESCE(NULLIF(synced_at, ''), updated_at) >= ?
+             LIMIT 1`,
+          )
+          .bind(storeId, sinceRaw)
+          .first()
+      : await db
+          .prepare(
+            `SELECT nama_toko, alamat, telepon, pesan_footer,
+                    tampilkan_nama_kasir, updated_at
+             FROM store_profile
+             WHERE store_id = ?
+             LIMIT 1`,
+          )
+          .bind(storeId)
+          .first();
+    storeProfileRow = (storeRes as Record<string, unknown> | null) ?? null;
     const kategoriResult = hasSince
       ? await db
           .prepare(
@@ -624,7 +714,7 @@ async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
     const barangResult = hasSince
       ? await db
           .prepare(
-            `SELECT sync_id, nama, kategori, harga, stok, stok_minimal,
+            `SELECT sync_id, nama, kategori, harga, harga_modal, stok, stok_minimal,
                     kelola_stok, created_at, updated_at, deleted_at
              FROM barang
              WHERE store_id = ? AND COALESCE(NULLIF(synced_at, ''), updated_at) >= ?
@@ -634,7 +724,7 @@ async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
           .all()
       : await db
           .prepare(
-            `SELECT sync_id, nama, kategori, harga, stok, stok_minimal,
+            `SELECT sync_id, nama, kategori, harga, harga_modal, stok, stok_minimal,
                     kelola_stok, created_at, updated_at, deleted_at
              FROM barang
              WHERE store_id = ?
@@ -651,9 +741,9 @@ async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
     ? hasSince
       ? db
           .prepare(
-            `SELECT sync_id, local_id, total_harga, subtotal, pajak,
+            `SELECT sync_id, local_id, total_harga, subtotal, diskon, pajak,
                     persentase_pajak, metode_pembayaran, nominal_bayar, kembalian,
-                    nama_kasir, status, tanggal_transaksi, dibatalkan_pada, updated_at,
+                    nama_kasir, catatan, status, tanggal_transaksi, dibatalkan_pada, updated_at,
                     COALESCE(NULLIF(synced_at, ''), updated_at) AS eff_synced_at
              FROM transaksi
              WHERE store_id = ?
@@ -668,9 +758,9 @@ async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
           .bind(storeId, sinceRaw, cursor.syncedAt, cursor.syncedAt, cursor.syncId, fetchLimit)
       : db
           .prepare(
-            `SELECT sync_id, local_id, total_harga, subtotal, pajak,
+            `SELECT sync_id, local_id, total_harga, subtotal, diskon, pajak,
                     persentase_pajak, metode_pembayaran, nominal_bayar, kembalian,
-                    nama_kasir, status, tanggal_transaksi, dibatalkan_pada, updated_at,
+                    nama_kasir, catatan, status, tanggal_transaksi, dibatalkan_pada, updated_at,
                     COALESCE(NULLIF(synced_at, ''), updated_at) AS eff_synced_at
              FROM transaksi
              WHERE store_id = ?
@@ -685,9 +775,9 @@ async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
     : hasSince
       ? db
           .prepare(
-            `SELECT sync_id, local_id, total_harga, subtotal, pajak,
+            `SELECT sync_id, local_id, total_harga, subtotal, diskon, pajak,
                     persentase_pajak, metode_pembayaran, nominal_bayar, kembalian,
-                    nama_kasir, status, tanggal_transaksi, dibatalkan_pada, updated_at,
+                    nama_kasir, catatan, status, tanggal_transaksi, dibatalkan_pada, updated_at,
                     COALESCE(NULLIF(synced_at, ''), updated_at) AS eff_synced_at
              FROM transaksi
              WHERE store_id = ? AND COALESCE(NULLIF(synced_at, ''), updated_at) >= ?
@@ -697,9 +787,9 @@ async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
           .bind(storeId, sinceRaw, fetchLimit)
       : db
           .prepare(
-            `SELECT sync_id, local_id, total_harga, subtotal, pajak,
+            `SELECT sync_id, local_id, total_harga, subtotal, diskon, pajak,
                     persentase_pajak, metode_pembayaran, nominal_bayar, kembalian,
-                    nama_kasir, status, tanggal_transaksi, dibatalkan_pada, updated_at,
+                    nama_kasir, catatan, status, tanggal_transaksi, dibatalkan_pada, updated_at,
                     COALESCE(NULLIF(synced_at, ''), updated_at) AS eff_synced_at
              FROM transaksi
              WHERE store_id = ?
@@ -731,7 +821,7 @@ async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
     const detailRes = await db
       .prepare(
         `SELECT transaksi_sync_id, barang_sync_id, id_barang_lokal,
-                nama_barang, kuantitas, harga_satuan, subtotal
+                nama_barang, kuantitas, harga_satuan, harga_modal, subtotal
          FROM detail_transaksi
          WHERE transaksi_sync_id IN (${placeholders})
          ORDER BY id ASC`,
@@ -748,6 +838,7 @@ async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
         namaBarang: row.nama_barang,
         kuantitas: row.kuantitas,
         hargaSatuan: row.harga_satuan,
+        hargaModal: row.harga_modal ?? null,
         subtotal: row.subtotal,
       });
       detailsByTrx.set(parentId, list);
@@ -759,6 +850,16 @@ async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
     serverTime,
     hasMore,
     nextCursor,
+    storeProfile: storeProfileRow
+      ? {
+          namaToko: storeProfileRow.nama_toko,
+          alamat: storeProfileRow.alamat ?? '',
+          telepon: storeProfileRow.telepon ?? '',
+          pesanFooter: storeProfileRow.pesan_footer ?? '',
+          tampilkanNamaKasir: Number(storeProfileRow.tampilkan_nama_kasir) !== 0,
+          updatedAt: storeProfileRow.updated_at,
+        }
+      : null,
     kategori: kategoriRows.map((r) => ({
       syncId: r.sync_id,
       nama: r.nama,
@@ -770,6 +871,7 @@ async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
       nama: r.nama,
       kategori: r.kategori,
       harga: r.harga,
+      hargaModal: r.harga_modal ?? null,
       stok: r.stok,
       stokMinimal: r.stok_minimal,
       kelolaStok: Number(r.kelola_stok) !== 0,
@@ -782,12 +884,14 @@ async function handlePull(url: URL, env: SyncEnv): Promise<Response> {
       localId: r.local_id ?? null,
       totalHarga: r.total_harga,
       subtotal: r.subtotal ?? null,
+      diskon: r.diskon ?? null,
       pajak: r.pajak ?? null,
       persentasePajak: r.persentase_pajak ?? null,
       metodePembayaran: r.metode_pembayaran ?? null,
       nominalBayar: r.nominal_bayar ?? null,
       kembalian: r.kembalian ?? null,
       namaKasir: r.nama_kasir ?? null,
+      catatan: r.catatan ?? null,
       status: r.status,
       tanggalTransaksi: r.tanggal_transaksi,
       dibatalkanPada: r.dibatalkan_pada ?? null,

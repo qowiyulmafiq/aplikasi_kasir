@@ -188,3 +188,35 @@ PaymentBreakdown filteredPaymentBreakdown(FilteredPaymentBreakdownRef ref) {
 
   return PaymentBreakdown(tunai: tunai, qris: qris, lainnya: lainnya);
 }
+
+/// Menghitung estimasi laba kotor `(hargaJual - hargaModal) * qty` dari
+/// transaksi aktif yang sudah memiliki snapshot HPP (`hargaModal`).
+/// Mengembalikan `null` jika belum ada item dengan HPP pada periode terpilih.
+final filteredGrossProfitProvider =
+    FutureProvider.autoDispose<({int grossProfit, int hppItemsCount})?>(
+        (ref) async {
+  final transactions = ref.watch(filteredTransactionsProvider);
+  final activeIds =
+      transactions.where(isTransactionActive).map((t) => t.id).toList();
+  if (activeIds.isEmpty) return null;
+
+  final db = ref.watch(appDatabaseProvider);
+  final grouped = await db.getDetailTransaksiByTransaksiIds(activeIds);
+  var profit = 0;
+  var countWithHpp = 0;
+  for (final trx in transactions) {
+    if (!isTransactionActive(trx)) continue;
+    final items = grouped[trx.id] ?? const [];
+    for (final row in items) {
+      final hpp = row.detail.hargaModal ?? row.barang?.hargaModal;
+      if (hpp == null) continue;
+      countWithHpp += row.detail.kuantitas;
+      profit += (row.detail.hargaSatuan - hpp) * row.detail.kuantitas;
+    }
+    if (countWithHpp > 0) {
+      profit -= (trx.diskon ?? 0);
+    }
+  }
+  if (countWithHpp == 0) return null;
+  return (grossProfit: profit, hppItemsCount: countWithHpp);
+});

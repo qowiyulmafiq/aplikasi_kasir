@@ -214,8 +214,10 @@ class _CloudflareSyncDialogState extends ConsumerState<CloudflareSyncDialog> {
           AppSpacing.lg,
           AppSpacing.lg + bottomInset,
         ),
-        child: SingleChildScrollView(
-          child: Column(
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -405,12 +407,16 @@ class _CloudflareSyncDialogState extends ConsumerState<CloudflareSyncDialog> {
               Row(
                 children: [
                   Expanded(
+                    flex: 2,
                     child: OutlinedButton.icon(
                       key: const ValueKey('cloudflareTestButton'),
                       onPressed:
                           syncState.isBusy ? null : _handleTestConnection,
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
                       ),
                       icon: syncState.isTesting
                           ? SizedBox(
@@ -424,17 +430,22 @@ class _CloudflareSyncDialogState extends ConsumerState<CloudflareSyncDialog> {
                           : const Icon(Icons.wifi_tethering, size: 18),
                       label: Text(
                         syncState.isTesting ? 'Menguji...' : 'Tes Koneksi',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.md),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    flex: 2,
+                    flex: 3,
                     child: FilledButton.icon(
                       key: const ValueKey('cloudflareSaveSyncButton'),
                       onPressed: syncState.isBusy ? null : _handleSaveAndSync,
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
                       ),
                       icon: syncState.isSyncing
                           ? SizedBox(
@@ -450,6 +461,8 @@ class _CloudflareSyncDialogState extends ConsumerState<CloudflareSyncDialog> {
                         syncState.isSyncing
                             ? 'Menyinkronkan...'
                             : 'Simpan & Sinkronkan',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -474,6 +487,7 @@ class _CloudflareSyncDialogState extends ConsumerState<CloudflareSyncDialog> {
               ],
             ],
           ),
+        ),
         ),
       ),
     );

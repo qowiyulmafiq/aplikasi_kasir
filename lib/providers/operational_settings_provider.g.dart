@@ -7,7 +7,7 @@ part of 'operational_settings_provider.dart';
 // **************************************************************************
 
 String _$operationalSettingsNotifierHash() =>
-    r'd98fbf0a8ad6b1e970230af4bd4588b3603a7997';
+    r'21f43cedac3c782deb6fa7e396683a256890def2';
 
 /// See also [OperationalSettingsNotifier].
 @ProviderFor(OperationalSettingsNotifier)

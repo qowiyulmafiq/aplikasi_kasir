@@ -13,6 +13,7 @@ class Barang extends Table {
   TextColumn get nama => text().withLength(min: 1, max: 255)();
   TextColumn get kategori => text()();
   IntColumn get harga => integer()();
+  IntColumn get hargaModal => integer().nullable()();
   TextColumn get gambarPath => text().nullable()();
   IntColumn get stok => integer().withDefault(const Constant(0))();
   IntColumn get stokMinimal => integer().withDefault(const Constant(5))();
@@ -32,12 +33,14 @@ class Transaksi extends Table {
 
   // Snapshot data struk. Nullable agar transaksi lama (sebelum schema v5) tetap bisa dibaca.
   IntColumn get subtotal => integer().nullable()();
+  IntColumn get diskon => integer().nullable()();
   IntColumn get pajak => integer().nullable()();
   RealColumn get persentasePajak => real().nullable()();
   TextColumn get metodePembayaran => text().nullable()();
   IntColumn get nominalBayar => integer().nullable()();
   IntColumn get kembalian => integer().nullable()();
   TextColumn get namaKasir => text().nullable()();
+  TextColumn get catatan => text().nullable()();
 
   // Status transaksi (schema v6): 'selesai' | 'dibatalkan'
   TextColumn get status => text().withDefault(const Constant('selesai'))();
@@ -57,6 +60,7 @@ class DetailTransaksi extends Table {
   TextColumn get namaBarang => text().nullable()();
   IntColumn get kuantitas => integer()();
   IntColumn get hargaSatuan => integer()();
+  IntColumn get hargaModal => integer().nullable()();
   IntColumn get subtotal => integer()();
 }
 
@@ -91,6 +95,23 @@ class PendingStockDeltas extends Table {
   Set<Column> get primaryKey => {barangSyncId};
 }
 
+/// Profil / identitas toko yang tersimpan di database lokal & tersinkron ke D1.
+/// `ukuranKertas` sengaja tidak disimpan di sini agar tetap per perangkat.
+class StoreProfiles extends Table {
+  IntColumn get id => integer().withDefault(const Constant(1))();
+  TextColumn get namaToko => text()();
+  TextColumn get alamat => text().withDefault(const Constant(''))();
+  TextColumn get telepon => text().withDefault(const Constant(''))();
+  TextColumn get pesanFooter => text().withDefault(const Constant(''))();
+  BoolColumn get tampilkanNamaKasir =>
+      boolean().withDefault(const Constant(true))();
+  BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class InsufficientStockException implements Exception {
   final String namaBarang;
   final int stokTersedia;
@@ -117,9 +138,10 @@ class InsufficientStockException implements Exception {
   DeletedBarang,
   DeletedKategori,
   PendingStockDeltas,
+  StoreProfiles,
 ])
 class AppDatabase extends _$AppDatabase {
-  static const int currentSchemaVersion = 8;
+  static const int currentSchemaVersion = 10;
   static const String databaseFileName = 'pos_offline.sqlite';
   static final Random _secureRandom = Random.secure();
 
@@ -173,7 +195,10 @@ class AppDatabase extends _$AppDatabase {
           // ignore: experimental_member_use
           await m.alterTable(TableMigration(
             detailTransaksi,
-            newColumns: [detailTransaksi.namaBarang],
+            newColumns: [
+              detailTransaksi.namaBarang,
+              detailTransaksi.hargaModal,
+            ],
           ));
         }
         if (from < 6) {
@@ -191,6 +216,18 @@ class AppDatabase extends _$AppDatabase {
         if (from < 8) {
           await m.createTable(deletedKategori);
           await m.createTable(pendingStockDeltas);
+        }
+        if (from < 9) {
+          await m.addColumn(barang, barang.hargaModal);
+          await m.addColumn(transaksi, transaksi.diskon);
+          await m.addColumn(transaksi, transaksi.catatan);
+          // Untuk migrasi dari v4 ke bawah, alterTable di blok from < 5 sudah membuat kolom harga_modal.
+          if (from >= 5) {
+            await m.addColumn(detailTransaksi, detailTransaksi.hargaModal);
+          }
+        }
+        if (from < 10) {
+          await m.createTable(storeProfiles);
         }
       },
       beforeOpen: (details) async {
@@ -482,6 +519,35 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// Menyesuaikan stok barang secara cepat (restock / koreksi) secara atomis
+  /// dan mencatat delta stok untuk sinkronisasi multi-perangkat.
+  Future<int?> quickAdjustStock(int barangId, int delta) {
+    if (delta == 0) return Future.value(null);
+    return transaction(() async {
+      final existing = await (select(barang)
+            ..where((b) => b.id.equals(barangId)))
+          .getSingleOrNull();
+      if (existing == null || !existing.kelolaStok) return null;
+
+      final now = DateTime.now().toUtc();
+      final nextStok = existing.stok + delta;
+      final syncId = (existing.syncId == null || existing.syncId!.isEmpty)
+          ? generateSyncId()
+          : existing.syncId!;
+
+      await (update(barang)..where((b) => b.id.equals(barangId))).write(
+        BarangCompanion(
+          stok: Value(nextStok),
+          syncId: Value(syncId),
+          isSynced: const Value(false),
+          updatedAt: Value(now),
+        ),
+      );
+      await _recordStockDelta(syncId, delta, now);
+      return nextStok;
+    });
+  }
+
   // Menghapus barang. Detail transaksi lama tidak ikut dihapus agar riwayat/struk tetap utuh.
   Future<void> deleteBarang(BarangData barangData) async {
     await transaction(() async {
@@ -569,30 +635,77 @@ class AppDatabase extends _$AppDatabase {
       await update(barang).write(const BarangCompanion(isSynced: Value(false)));
       await update(transaksi)
           .write(const TransaksiCompanion(isSynced: Value(false)));
+      await update(storeProfiles)
+          .write(const StoreProfilesCompanion(isSynced: Value(false)));
       await delete(pendingStockDeltas).go();
     });
+  }
+
+  /// Membaca profil toko lokal (baris tunggal `id = 1`), null bila belum pernah disimpan.
+  Future<StoreProfile?> getStoreProfile() {
+    return (select(storeProfiles)..where((s) => s.id.equals(1)))
+        .getSingleOrNull();
+  }
+
+  /// Memantau perubahan profil toko lokal secara reaktif (termasuk dari sync/restore).
+  Stream<StoreProfile?> watchStoreProfile() {
+    return (select(storeProfiles)..where((s) => s.id.equals(1)))
+        .watchSingleOrNull();
+  }
+
+  /// Menyimpan atau memperbarui profil toko lokal.
+  Future<void> upsertStoreProfile({
+    required String namaToko,
+    required String alamat,
+    required String telepon,
+    required String pesanFooter,
+    required bool tampilkanNamaKasir,
+    DateTime? updatedAt,
+    bool isSynced = false,
+  }) async {
+    await into(storeProfiles).insertOnConflictUpdate(
+      StoreProfilesCompanion(
+        id: const Value(1),
+        namaToko: Value(namaToko),
+        alamat: Value(alamat),
+        telepon: Value(telepon),
+        pesanFooter: Value(pesanFooter),
+        tampilkanNamaKasir: Value(tampilkanNamaKasir),
+        isSynced: Value(isSynced),
+        updatedAt: Value((updatedAt ?? DateTime.now()).toUtc()),
+      ),
+    );
+  }
+
+  Future<void> markStoreProfileAsSynced() async {
+    await (update(storeProfiles)..where((s) => s.id.equals(1)))
+        .write(const StoreProfilesCompanion(isSynced: Value(true)));
   }
 
   /// Menerapkan hasil pull delta dari Cloudflare D1 secara atomis.
   /// - Mempertahankan `gambarPath` lokal pada barang yang sudah ada.
   /// - Mencocokkan kategori bawaan berdasarkan nama untuk mencegah duplikat.
   /// - Transaksi yang sudah `dibatalkan` tidak pernah kembali ke `selesai`.
+  /// - Profil toko memakai Last-Write-Wins berdasarkan `updatedAt`.
   Future<
       ({
         int kategoriApplied,
         int barangApplied,
         int barangDeleted,
         int transaksiApplied,
+        bool storeProfileApplied,
       })> applyCloudflarePull({
     required List<CloudflarePulledKategori> pulledKategori,
     required List<CloudflarePulledBarang> pulledBarang,
     required List<CloudflarePulledTransaksi> pulledTransaksi,
+    CloudflarePulledStoreProfile? pulledStoreProfile,
   }) async {
     return transaction(() async {
       var kategoriApplied = 0;
       var barangApplied = 0;
       var barangDeleted = 0;
       var transaksiApplied = 0;
+      var storeProfileApplied = false;
 
       // 1. Terapkan Kategori
       final existingKategori = await select(kategori).get();
@@ -739,6 +852,9 @@ class AppDatabase extends _$AppDatabase {
               nama: Value(remote.nama),
               kategori: Value(remote.kategori),
               harga: Value(remote.harga),
+              hargaModal: remote.hargaModal != null
+                  ? Value(remote.hargaModal)
+                  : const Value.absent(),
               stok: Value(mergedStock),
               stokMinimal: Value(remote.stokMinimal),
               kelolaStok: Value(remote.kelolaStok),
@@ -750,6 +866,9 @@ class AppDatabase extends _$AppDatabase {
             nama: remote.nama,
             kategori: remote.kategori,
             harga: remote.harga,
+            hargaModal: remote.hargaModal != null
+                ? Value(remote.hargaModal)
+                : Value(existing.hargaModal),
             stok: mergedStock,
             stokMinimal: remote.stokMinimal,
             kelolaStok: remote.kelolaStok,
@@ -763,6 +882,7 @@ class AppDatabase extends _$AppDatabase {
               nama: remote.nama,
               kategori: remote.kategori,
               harga: remote.harga,
+              hargaModal: Value(remote.hargaModal),
               stok: Value(remote.stok),
               stokMinimal: Value(remote.stokMinimal),
               kelolaStok: Value(remote.kelolaStok),
@@ -820,12 +940,14 @@ class AppDatabase extends _$AppDatabase {
             tanggalTransaksi: Value(remote.tanggalTransaksi.toUtc()),
             isSynced: const Value(true),
             subtotal: Value(remote.subtotal),
+            diskon: Value(remote.diskon),
             pajak: Value(remote.pajak),
             persentasePajak: Value(remote.persentasePajak),
             metodePembayaran: Value(remote.metodePembayaran),
             nominalBayar: Value(remote.nominalBayar),
             kembalian: Value(remote.kembalian),
             namaKasir: Value(remote.namaKasir),
+            catatan: Value(remote.catatan),
             status: Value(
               remote.status == 'dibatalkan' ? 'dibatalkan' : 'selesai',
             ),
@@ -845,6 +967,7 @@ class AppDatabase extends _$AppDatabase {
               namaBarang: Value(d.namaBarang),
               kuantitas: d.kuantitas,
               hargaSatuan: d.hargaSatuan,
+              hargaModal: Value(d.hargaModal),
               subtotal: d.subtotal,
             ),
           );
@@ -852,11 +975,34 @@ class AppDatabase extends _$AppDatabase {
         transaksiApplied++;
       }
 
+      // 4. Terapkan Profil Toko (Last-Write-Wins, tanpa menyentuh ukuranKertas per perangkat)
+      if (pulledStoreProfile != null) {
+        final existingStore = await getStoreProfile();
+        final shouldApplyStore = existingStore == null ||
+            existingStore.isSynced ||
+            !existingStore.updatedAt
+                .toUtc()
+                .isAfter(pulledStoreProfile.updatedAt.toUtc());
+        if (shouldApplyStore) {
+          await upsertStoreProfile(
+            namaToko: pulledStoreProfile.namaToko,
+            alamat: pulledStoreProfile.alamat,
+            telepon: pulledStoreProfile.telepon,
+            pesanFooter: pulledStoreProfile.pesanFooter,
+            tampilkanNamaKasir: pulledStoreProfile.tampilkanNamaKasir,
+            updatedAt: pulledStoreProfile.updatedAt,
+            isSynced: true,
+          );
+          storeProfileApplied = true;
+        }
+      }
+
       return (
         kategoriApplied: kategoriApplied,
         barangApplied: barangApplied,
         barangDeleted: barangDeleted,
         transaksiApplied: transaksiApplied,
+        storeProfileApplied: storeProfileApplied,
       );
     });
   }
@@ -878,12 +1024,14 @@ class AppDatabase extends _$AppDatabase {
     required int totalHarga,
     required List<DetailTransaksiCompanion> rincianKeranjang,
     int? subtotal,
+    int? diskon,
     int? pajak,
     double? persentasePajak,
     String? metodePembayaran,
     int? nominalBayar,
     int? kembalian,
     String? namaKasir,
+    String? catatan,
     bool kurangiStok = true,
     bool cekStokTersedia = false,
   }) async {
@@ -919,12 +1067,14 @@ class AppDatabase extends _$AppDatabase {
         TransaksiCompanion.insert(
           totalHarga: totalHarga,
           subtotal: Value(subtotal),
+          diskon: Value(diskon),
           pajak: Value(pajak),
           persentasePajak: Value(persentasePajak),
           metodePembayaran: Value(metodePembayaran),
           nominalBayar: Value(nominalBayar),
           kembalian: Value(kembalian),
           namaKasir: Value(namaKasir),
+          catatan: Value(catatan),
           syncId: Value(generateSyncId()),
           updatedAt: Value(now),
         ),
@@ -1143,6 +1293,7 @@ class CloudflarePulledBarang {
   final String nama;
   final String kategori;
   final int harga;
+  final int? hargaModal;
   final int stok;
   final int stokMinimal;
   final bool kelolaStok;
@@ -1155,6 +1306,7 @@ class CloudflarePulledBarang {
     required this.nama,
     required this.kategori,
     required this.harga,
+    this.hargaModal,
     required this.stok,
     required this.stokMinimal,
     required this.kelolaStok,
@@ -1170,6 +1322,7 @@ class CloudflarePulledDetailTransaksi {
   final String namaBarang;
   final int kuantitas;
   final int hargaSatuan;
+  final int? hargaModal;
   final int subtotal;
 
   const CloudflarePulledDetailTransaksi({
@@ -1178,6 +1331,7 @@ class CloudflarePulledDetailTransaksi {
     required this.namaBarang,
     required this.kuantitas,
     required this.hargaSatuan,
+    this.hargaModal,
     required this.subtotal,
   });
 }
@@ -1187,12 +1341,14 @@ class CloudflarePulledTransaksi {
   final int? localId;
   final int totalHarga;
   final int? subtotal;
+  final int? diskon;
   final int? pajak;
   final double? persentasePajak;
   final String? metodePembayaran;
   final int? nominalBayar;
   final int? kembalian;
   final String? namaKasir;
+  final String? catatan;
   final String status;
   final DateTime tanggalTransaksi;
   final DateTime? dibatalkanPada;
@@ -1204,17 +1360,37 @@ class CloudflarePulledTransaksi {
     this.localId,
     required this.totalHarga,
     this.subtotal,
+    this.diskon,
     this.pajak,
     this.persentasePajak,
     this.metodePembayaran,
     this.nominalBayar,
     this.kembalian,
     this.namaKasir,
+    this.catatan,
     required this.status,
     required this.tanggalTransaksi,
     this.dibatalkanPada,
     required this.updatedAt,
     required this.details,
+  });
+}
+
+class CloudflarePulledStoreProfile {
+  final String namaToko;
+  final String alamat;
+  final String telepon;
+  final String pesanFooter;
+  final bool tampilkanNamaKasir;
+  final DateTime updatedAt;
+
+  const CloudflarePulledStoreProfile({
+    required this.namaToko,
+    required this.alamat,
+    required this.telepon,
+    required this.pesanFooter,
+    required this.tampilkanNamaKasir,
+    required this.updatedAt,
   });
 }
 

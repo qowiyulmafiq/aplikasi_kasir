@@ -33,12 +33,14 @@ class ReceiptPrintService {
       tanggal: trx.tanggalTransaksi,
       totalHarga: trx.totalHarga,
       subtotal: trx.subtotal,
+      diskon: trx.diskon,
       pajak: trx.pajak,
       persentasePajak: trx.persentasePajak,
       metodePembayaran: trx.metodePembayaran,
       nominalBayar: trx.nominalBayar,
       kembalian: trx.kembalian,
       namaKasir: trx.namaKasir,
+      catatan: trx.catatan,
       items: details
           .map(
             (row) => ReceiptItem(

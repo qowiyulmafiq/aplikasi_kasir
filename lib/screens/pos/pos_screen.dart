@@ -5,11 +5,13 @@ import '../../core/layout/cashier_breakpoints.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/inventory_provider.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/held_orders_provider.dart';
 import '../../providers/system_settings_provider.dart';
 import '../../providers/operational_settings_provider.dart';
 import '../../utils/cart_helpers.dart';
 import '../../utils/currency_formatter.dart';
 import '../../widgets/app_choice_chip.dart';
+import '../../widgets/held_orders_sheet.dart';
 import '../../widgets/product_grid_card.dart';
 import '../../widgets/product_image_widget.dart';
 import '../cashier/cashier_screen.dart';
@@ -129,6 +131,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
     final cart = ref.watch(cartProvider);
     final cartNotifier = ref.read(cartProvider.notifier);
+    final heldOrders = ref.watch(heldOrdersProvider);
     final totalItemsInCart = cart.fold(0, (sum, item) => sum + item.kuantitas);
 
     final kategoriOptions = ref.watch(categoryNamesProvider);
@@ -531,23 +534,31 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         children: [
                           Text(
                             '$totalItemsInCart Item di Keranjang',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
-                          Text(
-                            CurrencyFormatter.formatRupiah(
-                                cartNotifier.getGrandTotal(opSettings)),
-                            style: AppTypography.tabular(
-                              theme.textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: scheme.primary,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              CurrencyFormatter.formatRupiah(
+                                  cartNotifier.getGrandTotal(opSettings)),
+                              maxLines: 1,
+                              style: AppTypography.tabular(
+                                theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: scheme.primary,
+                                ),
                               ),
                             ),
                           ),
                         ],
                       ),
                     ),
+                    const SizedBox(width: AppSpacing.md),
                     FilledButton.icon(
                       onPressed: () => _showCartBottomSheet(context),
                       style: FilledButton.styleFrom(
@@ -588,6 +599,16 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           child: Divider(height: 1),
         ),
         actions: [
+          if (heldOrders.isNotEmpty)
+            IconButton(
+              key: const ValueKey('posHeldOrdersButton'),
+              onPressed: () => HeldOrdersSheet.show(context),
+              tooltip: 'Pesanan Ditahan (${heldOrders.length})',
+              icon: Badge(
+                label: Text('${heldOrders.length}'),
+                child: const Icon(Icons.pause_circle_outline),
+              ),
+            ),
           if (isTabletSplit)
             Tooltip(
               message: focusTooltip,

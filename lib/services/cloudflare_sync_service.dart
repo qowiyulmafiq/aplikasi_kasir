@@ -13,10 +13,12 @@ class CloudflareSyncResult {
   final int pushedBarang;
   final int pushedTransaksi;
   final int pushedDeleted;
+  final bool pushedStoreProfile;
   final int pulledKategori;
   final int pulledBarang;
   final int pulledBarangDeleted;
   final int pulledTransaksi;
+  final bool pulledStoreProfile;
 
   const CloudflareSyncResult({
     required this.success,
@@ -25,10 +27,12 @@ class CloudflareSyncResult {
     this.pushedBarang = 0,
     this.pushedTransaksi = 0,
     this.pushedDeleted = 0,
+    this.pushedStoreProfile = false,
     this.pulledKategori = 0,
     this.pulledBarang = 0,
     this.pulledBarangDeleted = 0,
     this.pulledTransaksi = 0,
+    this.pulledStoreProfile = false,
   });
 }
 
@@ -196,9 +200,11 @@ class CloudflareSyncService {
     var pushedBarang = 0;
     var pushedTransaksi = 0;
     var pushedDeleted = 0;
+    var pushedStoreProfile = false;
 
     try {
       // 1. Siapkan data lokal untuk PUSH
+      final localStoreProfile = await db.getStoreProfile();
       final allKategori = await db.getAllKategori();
       final allBarang = await db.getAllBarang();
       final barangSyncIdByLocalId = <int, String>{
@@ -255,6 +261,7 @@ class CloudflareSyncService {
           'nama': b.nama,
           'kategori': b.kategori,
           'harga': b.harga,
+          'hargaModal': b.hargaModal,
           'stok': b.stok,
           'stokMinimal': b.stokMinimal,
           'kelolaStok': b.kelolaStok,
@@ -266,6 +273,33 @@ class CloudflareSyncService {
           },
         };
       }).toList();
+
+      // Push profil toko lokal bila ada perubahan belum tersinkron (ukuranKertas tetap per perangkat)
+      if (localStoreProfile != null &&
+          !localStoreProfile.isSynced &&
+          localStoreProfile.namaToko.trim().isNotEmpty) {
+        final err = await _pushChunk(
+          client: client,
+          baseUrl: baseUrl,
+          token: token,
+          db: db,
+          body: {
+            'storeId': cleanStoreId,
+            'storeProfile': {
+              'namaToko': localStoreProfile.namaToko,
+              'alamat': localStoreProfile.alamat,
+              'telepon': localStoreProfile.telepon,
+              'pesanFooter': localStoreProfile.pesanFooter,
+              'tampilkanNamaKasir': localStoreProfile.tampilkanNamaKasir,
+              'updatedAt': formatSyncTimestamp(localStoreProfile.updatedAt),
+            },
+          },
+          onAck: (ack) {
+            if (ack.storeProfileSynced) pushedStoreProfile = true;
+          },
+        );
+        if (err != null) return err;
+      }
 
       // Push kategori per batch
       for (final chunk in _chunkList(kategoriPayload, _masterChunkSize)) {
@@ -334,12 +368,14 @@ class CloudflareSyncService {
             'localId': t.id,
             'totalHarga': t.totalHarga,
             'subtotal': t.subtotal,
+            'diskon': t.diskon,
             'pajak': t.pajak,
             'persentasePajak': t.persentasePajak,
             'metodePembayaran': t.metodePembayaran,
             'nominalBayar': t.nominalBayar,
             'kembalian': t.kembalian,
             'namaKasir': t.namaKasir,
+            'catatan': t.catatan,
             'status': t.status,
             'tanggalTransaksi': formatSyncTimestamp(t.tanggalTransaksi),
             'dibatalkanPada': t.dibatalkanPada != null
@@ -355,6 +391,7 @@ class CloudflareSyncService {
                     'namaBarang': d.nama,
                     'kuantitas': d.detail.kuantitas,
                     'hargaSatuan': d.detail.hargaSatuan,
+                    'hargaModal': d.detail.hargaModal,
                     'subtotal': d.detail.subtotal,
                   },
                 )
@@ -385,6 +422,7 @@ class CloudflareSyncService {
       var totalPulledBarang = 0;
       var totalPulledBarangDeleted = 0;
       var totalPulledTransaksi = 0;
+      var totalPulledStoreProfile = false;
 
       for (var page = 0; page < _maxPullPages; page++) {
         final pullParams = <String, String>{
@@ -417,6 +455,8 @@ class CloudflareSyncService {
 
         firstPageServerTime ??= pullJson?['serverTime']?.toString();
 
+        final pulledStoreProfile =
+            _parsePulledStoreProfile(pullJson?['storeProfile']);
         final pulledKategori = _parsePulledKategori(pullJson?['kategori']);
         final pulledBarang = _parsePulledBarang(pullJson?['barang']);
         final pulledTransaksi = _parsePulledTransaksi(pullJson?['transaksi']);
@@ -425,11 +465,13 @@ class CloudflareSyncService {
           pulledKategori: pulledKategori,
           pulledBarang: pulledBarang,
           pulledTransaksi: pulledTransaksi,
+          pulledStoreProfile: pulledStoreProfile,
         );
         totalPulledKategori += applied.kategoriApplied;
         totalPulledBarang += applied.barangApplied;
         totalPulledBarangDeleted += applied.barangDeleted;
         totalPulledTransaksi += applied.transaksiApplied;
+        if (applied.storeProfileApplied) totalPulledStoreProfile = true;
 
         final hasMore = pullJson?['hasMore'] == true;
         final nextCursor = pullJson?['nextCursor']?.toString().trim();
@@ -443,9 +485,11 @@ class CloudflareSyncService {
           firstPageServerTime ?? formatSyncTimestamp(DateTime.now());
 
       final parts = <String>[];
+      if (pushedStoreProfile) parts.add('info toko dikirim');
       if (pushedBarang > 0) parts.add('$pushedBarang barang dikirim');
       if (pushedDeleted > 0) parts.add('$pushedDeleted hapus dikirim');
       if (pushedTransaksi > 0) parts.add('$pushedTransaksi transaksi dikirim');
+      if (totalPulledStoreProfile) parts.add('info toko diperbarui');
       if (totalPulledBarang > 0) {
         parts.add('$totalPulledBarang barang diperbarui');
       }
@@ -467,10 +511,12 @@ class CloudflareSyncService {
         pushedBarang: pushedBarang,
         pushedTransaksi: pushedTransaksi,
         pushedDeleted: pushedDeleted,
+        pushedStoreProfile: pushedStoreProfile,
         pulledKategori: totalPulledKategori,
         pulledBarang: totalPulledBarang,
         pulledBarangDeleted: totalPulledBarangDeleted,
         pulledTransaksi: totalPulledTransaksi,
+        pulledStoreProfile: totalPulledStoreProfile,
       );
     } on TimeoutException {
       return CloudflareSyncResult(
@@ -515,7 +561,13 @@ class CloudflareSyncService {
     required String token,
     required AppDatabase db,
     required Map<String, dynamic> body,
-    void Function(({int barangCount, int transaksiCount, int deletedCount}))?
+    void Function(
+            ({
+              int barangCount,
+              int transaksiCount,
+              int deletedCount,
+              bool storeProfileSynced,
+            }))?
         onAck,
   }) async {
     final response = await client
@@ -567,16 +619,21 @@ class CloudflareSyncService {
         }
       }
 
+      final ackStoreProfile = ack['storeProfileSynced'] == true;
       await db.markBarangAsSyncedBySyncIds(ackBarang);
       await db.markTransaksiAsSyncedBySyncIds(ackTrx);
       await db.clearDeletedBarangBySyncIds(ackDel);
       await db.clearDeletedKategoriBySyncIds(ackDelKat);
       await db.clearPendingStockDeltas(ackedDeltas);
+      if (ackStoreProfile) {
+        await db.markStoreProfileAsSynced();
+      }
 
       onAck?.call((
         barangCount: ackBarang.length,
         transaksiCount: ackTrx.length,
         deletedCount: ackDel.length,
+        storeProfileSynced: ackStoreProfile,
       ));
     }
     return null;
@@ -709,6 +766,7 @@ class CloudflareSyncService {
           nama: nama,
           kategori: kategori.isEmpty ? 'Umum' : kategori,
           harga: harga,
+          hargaModal: _parseNullableInt(entry['hargaModal']),
           stok: stok,
           stokMinimal: _parseNullableInt(entry['stokMinimal']) ?? 5,
           kelolaStok: kelolaStok,
@@ -753,6 +811,7 @@ class CloudflareSyncService {
               namaBarang: namaBarang,
               kuantitas: qty,
               hargaSatuan: hargaSatuan,
+              hargaModal: _parseNullableInt(d['hargaModal']),
               subtotal: subtotal,
             ),
           );
@@ -766,12 +825,14 @@ class CloudflareSyncService {
           localId: _parseNullableInt(entry['localId']),
           totalHarga: totalHarga,
           subtotal: _parseNullableInt(entry['subtotal']),
+          diskon: _parseNullableInt(entry['diskon']),
           pajak: _parseNullableInt(entry['pajak']),
           persentasePajak: _parseNullableDouble(entry['persentasePajak']),
           metodePembayaran: entry['metodePembayaran']?.toString(),
           nominalBayar: _parseNullableInt(entry['nominalBayar']),
           kembalian: _parseNullableInt(entry['kembalian']),
           namaKasir: entry['namaKasir']?.toString(),
+          catatan: entry['catatan']?.toString(),
           status: entry['status']?.toString() ?? 'selesai',
           tanggalTransaksi: tanggal,
           dibatalkanPada: _parseNullableDateTime(entry['dibatalkanPada']),
@@ -781,5 +842,20 @@ class CloudflareSyncService {
       );
     }
     return result;
+  }
+
+  static CloudflarePulledStoreProfile? _parsePulledStoreProfile(dynamic raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final namaToko = raw['namaToko']?.toString().trim() ?? '';
+    if (namaToko.isEmpty) return null;
+    final now = DateTime.now().toUtc();
+    return CloudflarePulledStoreProfile(
+      namaToko: namaToko,
+      alamat: raw['alamat']?.toString() ?? '',
+      telepon: raw['telepon']?.toString() ?? '',
+      pesanFooter: raw['pesanFooter']?.toString() ?? '',
+      tampilkanNamaKasir: raw['tampilkanNamaKasir'] != false,
+      updatedAt: _parseDateTime(raw['updatedAt'], now),
+    );
   }
 }

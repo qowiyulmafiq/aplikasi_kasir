@@ -31,14 +31,28 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
     _teleponController = TextEditingController();
     _footerController = TextEditingController();
 
-    // Memberikan delay sedikit agar provider selesai inisialisasi dari shared_prefs
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final settings = ref.read(storeSettingsNotifierProvider);
-      _namaController.text = settings.namaToko;
-      _alamatController.text = settings.alamat;
-      _teleponController.text = settings.telepon;
-      _footerController.text = settings.pesanFooter;
+    // Tunggu pembacaan DB/SharedPreferences selesai lalu isi form controller
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final settings =
+          await ref.read(storeSettingsNotifierProvider.notifier).ensureLoaded();
+      if (!mounted) return;
+      _syncControllers(settings);
     });
+  }
+
+  void _syncControllers(StoreSettings settings) {
+    if (_namaController.text != settings.namaToko) {
+      _namaController.text = settings.namaToko;
+    }
+    if (_alamatController.text != settings.alamat) {
+      _alamatController.text = settings.alamat;
+    }
+    if (_teleponController.text != settings.telepon) {
+      _teleponController.text = settings.telepon;
+    }
+    if (_footerController.text != settings.pesanFooter) {
+      _footerController.text = settings.pesanFooter;
+    }
   }
 
   @override
@@ -68,6 +82,9 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
         ? scheme.surfaceContainerLow
         : scheme.surfaceContainerLowest;
     final settings = ref.watch(storeSettingsNotifierProvider);
+    ref.listen<StoreSettings>(storeSettingsNotifierProvider, (_, next) {
+      _syncControllers(next);
+    });
     final userProfile = ref.watch(userProfileNotifierProvider);
     final isDesktop = MediaQuery.of(context).size.width > 800;
 
@@ -125,12 +142,16 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
                   Row(
                     children: [
                       Icon(Icons.print, color: scheme.onSurfaceVariant),
-                      const SizedBox(width: AppSpacing.lg),
-                      Text(
-                        'Ukuran Kertas: ',
-                        style: Theme.of(context).textTheme.titleMedium,
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          'Ukuran Kertas',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
-                      const SizedBox(width: AppSpacing.lg),
+                      const SizedBox(width: AppSpacing.md),
                       DropdownButton<String>(
                         value: settings.ukuranKertas,
                         items: const [
@@ -223,66 +244,81 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
       // tapi untuk kesederhanaan kita tampilkan di paling bawah scroll jika tidak desktop
       bottomNavigationBar: !isDesktop
           ? Container(
-              padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
                 color: navSurface,
                 border: Border(
                   top: BorderSide(color: scheme.outlineVariant),
                 ),
               ),
-              child: FilledButton.icon(
-                onPressed: () {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (context) => Container(
-                      height: MediaQuery.of(context).size.height * 0.7,
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerLow,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(AppRadius.xl),
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          const SizedBox(height: 12),
-                          // Drag indicator bar
-                          Container(
-                            width: 40,
-                            height: 4,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (context) => Container(
+                            height: MediaQuery.of(context).size.height * 0.7,
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.outlineVariant,
-                              borderRadius: BorderRadius.circular(AppRadius.full),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Preview Struk',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 12),
-                          const Divider(height: 1, indent: 16, endIndent: 16),
-                          Expanded(
-                            child: SingleChildScrollView(
-                              child: Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.only(bottom: 24.0),
-                                  child: _buildReceiptPreview(settings, userProfile),
-                                ),
+                              color: scheme.surfaceContainerLow,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(AppRadius.xl),
                               ),
                             ),
+                            child: Column(
+                              children: [
+                                const SizedBox(height: 12),
+                                // Drag indicator bar
+                                Container(
+                                  width: 40,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .outlineVariant,
+                                    borderRadius:
+                                        BorderRadius.circular(AppRadius.full),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Preview Struk',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 12),
+                                const Divider(
+                                    height: 1, indent: 16, endIndent: 16),
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    child: Center(
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                            16, 0, 16, 24),
+                                        child: _buildReceiptPreview(
+                                            settings, userProfile),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ],
-                      ),
+                        );
+                      },
+                      icon: const Icon(Icons.visibility),
+                      label: const Text('Lihat Preview Struk'),
                     ),
-                  );
-                },
-                icon: const Icon(Icons.visibility),
-                label: const Text('Lihat Preview Struk'),
+                  ),
+                ),
               ),
             )
           : null,
@@ -305,9 +341,11 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
     final now = DateTime.now();
     final double paperWidth = settings.ukuranKertas == '58mm' ? 250 : 350;
 
-    return Container(
-      width: paperWidth,
-      margin: const EdgeInsets.symmetric(vertical: 24),
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: paperWidth),
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.symmetric(vertical: 24),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -457,6 +495,7 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
           ],
         ),
       ))),
+      ),
     );
   }
 

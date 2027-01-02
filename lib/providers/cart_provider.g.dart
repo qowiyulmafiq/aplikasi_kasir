@@ -6,7 +6,7 @@ part of 'cart_provider.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$cartHash() => r'839c407546556310ce2e2debea311b4f3cfc524b';
+String _$cartHash() => r'e1676d0ba6e11a487d370b0384023c43d94ecf00';
 
 /// See also [Cart].
 @ProviderFor(Cart)

@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/cloudflare_sync_provider.dart';
 import '../../providers/database_provider.dart';
+import '../../providers/owner_pin_provider.dart';
 import '../../providers/system_settings_provider.dart';
 import '../../providers/user_profile_provider.dart';
 import '../../services/cache_cleanup_service.dart';
@@ -22,6 +23,7 @@ class SystemSettingsScreen extends ConsumerWidget {
     final settings = ref.watch(systemSettingsNotifierProvider);
     final notifier = ref.read(systemSettingsNotifierProvider.notifier);
     final cfSync = ref.watch(cloudflareSyncProvider);
+    final pinState = ref.watch(ownerPinProvider);
 
     final semantic = AppSemanticColors.of(context);
     return Scaffold(
@@ -73,21 +75,34 @@ class SystemSettingsScreen extends ConsumerWidget {
                           segments: const [
                             ButtonSegment(
                               value: 'system',
-                              label: Text('Sistem'),
-                              icon: Icon(Icons.settings_suggest),
+                              label: Text(
+                                'Sistem',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              icon: Icon(Icons.settings_suggest, size: 18),
                             ),
                             ButtonSegment(
                               value: 'light',
-                              label: Text('Terang'),
-                              icon: Icon(Icons.light_mode),
+                              label: Text(
+                                'Terang',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              icon: Icon(Icons.light_mode, size: 18),
                             ),
                             ButtonSegment(
                               value: 'dark',
-                              label: Text('Gelap'),
-                              icon: Icon(Icons.dark_mode),
+                              label: Text(
+                                'Gelap',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              icon: Icon(Icons.dark_mode, size: 18),
                             ),
                           ],
                           selected: {settings.themeMode},
+                          showSelectedIcon: false,
                           onSelectionChanged: (Set<String> newSelection) {
                             notifier.updateSettings(
                                 themeMode: newSelection.first);
@@ -298,6 +313,59 @@ class SystemSettingsScreen extends ConsumerWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
+                  key: const ValueKey('systemOwnerPinTile'),
+                  leading: CircleAvatar(
+                    backgroundColor: pinState.isEnabled
+                        ? semantic.successContainer
+                        : Theme.of(context).colorScheme.surfaceContainerHigh,
+                    child: Icon(
+                      pinState.isEnabled ? Icons.lock : Icons.lock_open_outlined,
+                      color: pinState.isEnabled
+                          ? semantic.onSuccessContainer
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  title: const Text('PIN Pemilik (Opsional)'),
+                  subtitle: Text(
+                    pinState.isEnabled
+                        ? 'Aktif · Mengunci batal transaksi, hapus barang & restore'
+                        : 'Nonaktif · Ketuk untuk mengaktifkan kunci aksi sensitif',
+                  ),
+                  trailing: pinState.isEnabled
+                      ? IconButton(
+                          tooltip: 'Nonaktifkan PIN',
+                          icon: Icon(
+                            Icons.delete_outline,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          onPressed: () async {
+                            final ok = await verifyOwnerPinIfEnabled(
+                              context,
+                              ref,
+                              actionLabel: 'menonaktifkan PIN pemilik',
+                            );
+                            if (ok) {
+                              await ref
+                                  .read(ownerPinProvider.notifier)
+                                  .clearPin();
+                            }
+                          },
+                        )
+                      : const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    if (pinState.isEnabled) {
+                      final ok = await verifyOwnerPinIfEnabled(
+                        context,
+                        ref,
+                        actionLabel: 'mengubah PIN pemilik',
+                      );
+                      if (!ok || !context.mounted) return;
+                    }
+                    await showSetupOwnerPinDialog(context, ref);
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
                   key: const ValueKey('systemClearCacheTile'),
                   leading: CircleAvatar(
                     backgroundColor:
@@ -359,6 +427,13 @@ class SystemSettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _handleRestoreFlow(BuildContext context, WidgetRef ref) async {
+    final allowed = await verifyOwnerPinIfEnabled(
+      context,
+      ref,
+      actionLabel: 'memulihkan database',
+    );
+    if (!allowed || !context.mounted) return;
+
     final messenger = ScaffoldMessenger.of(context);
     final scheme = Theme.of(context).colorScheme;
     final semantic = AppSemanticColors.of(context);

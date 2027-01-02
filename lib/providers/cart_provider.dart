@@ -58,15 +58,18 @@ class Cart extends _$Cart {
     return state.fold(0, (total, item) => total + item.subtotal);
   }
 
-  // Menghitung nominal pajak berdasarkan Operasional Settings
-  int getTaxAmount(OperationalSettings settings) {
+  // Menghitung nominal pajak berdasarkan Operasional Settings (setelah diskon)
+  int getTaxAmount(OperationalSettings settings, {int diskon = 0}) {
     if (!settings.enableTax || settings.taxPercentage <= 0) return 0;
-    return (subtotal * (settings.taxPercentage / 100)).round();
+    final taxable = (subtotal - diskon).clamp(0, subtotal);
+    return (taxable * (settings.taxPercentage / 100)).round();
   }
 
-  // Mendapatkan grand total dengan memperhitungkan pajak jika aktif
-  int getGrandTotal(OperationalSettings settings) {
-    return subtotal + getTaxAmount(settings);
+  // Mendapatkan grand total dengan memperhitungkan diskon & pajak jika aktif
+  int getGrandTotal(OperationalSettings settings, {int diskon = 0}) {
+    final safeDiskon = diskon.clamp(0, subtotal);
+    final afterDiskon = (subtotal - safeDiskon).clamp(0, subtotal);
+    return afterDiskon + getTaxAmount(settings, diskon: safeDiskon);
   }
 
   // Getter grandTotal bawaan (mengambil setting operasional aktif)
@@ -125,6 +128,11 @@ class Cart extends _$Cart {
     state = [];
   }
 
+  // Mengganti seluruh isi keranjang (dipakai saat melanjutkan pesanan tertahan)
+  void replaceCart(List<CartItem> items) {
+    state = [...items];
+  }
+
   // Eksekusi penyimpanan ke database saat checkout.
   // Mengembalikan ID transaksi yang tersimpan, atau null bila keranjang kosong.
   Future<int?> checkout(
@@ -133,12 +141,18 @@ class Cart extends _$Cart {
     required int nominalBayar,
     required int kembalian,
     String? namaKasir,
+    int diskon = 0,
+    String? catatan,
   }) async {
     if (state.isEmpty) return null;
 
-    final totalTransaksi = getGrandTotal(settings);
+    final safeDiskon = diskon.clamp(0, subtotal);
+    final totalTransaksi = getGrandTotal(settings, diskon: safeDiskon);
     final subtotalTransaksi = subtotal;
-    final pajak = getTaxAmount(settings);
+    final pajak = getTaxAmount(settings, diskon: safeDiskon);
+    final cleanCatatan = (catatan?.trim().isNotEmpty == true)
+        ? catatan!.trim()
+        : null;
     final db = ref.read(appDatabaseProvider);
 
     // Mapping format CartItem lokal kita menjadi format Drift DetailTransaksi
@@ -148,6 +162,7 @@ class Cart extends _$Cart {
         namaBarang: Value(item.barang.nama), // Snapshot nama untuk cetak ulang
         kuantitas: Value(item.kuantitas),
         hargaSatuan: Value(item.barang.harga), // Bekukan harga saat ini
+        hargaModal: Value(item.barang.hargaModal), // Snapshot HPP untuk laba kotor
         subtotal: Value(item.subtotal),
       );
     }).toList();
@@ -157,6 +172,7 @@ class Cart extends _$Cart {
       totalHarga: totalTransaksi,
       rincianKeranjang: rincian,
       subtotal: subtotalTransaksi,
+      diskon: safeDiskon > 0 ? safeDiskon : null,
       pajak: pajak,
       persentasePajak:
           settings.enableTax && settings.taxPercentage > 0 ? settings.taxPercentage : 0,
@@ -164,6 +180,7 @@ class Cart extends _$Cart {
       nominalBayar: nominalBayar,
       kembalian: kembalian,
       namaKasir: namaKasir,
+      catatan: cleanCatatan,
       kurangiStok: settings.enableStockManagement,
       cekStokTersedia:
           settings.enableStockManagement && !settings.allowZeroStockSales,
